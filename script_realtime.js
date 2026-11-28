@@ -617,7 +617,7 @@
         title="배지가 무슨 뜻인지 보기" aria-label="지난 달 배지 — 눌러서 뜻 보기">` +
       arr.slice(0, 10).map(k => {
         const m = BADGE_META[k];
-        return m ? `<span class="card-badge" title="${escapeHtml(m.t)}">${m.e}</span>` : "";
+        return m ? `<span class="card-badge" data-k="${escapeHtml(k)}" title="${escapeHtml(m.t)}">${m.e}</span>` : "";
       }).join("") + `</span>`;
   }
   window.cardBadgeHtml = 배지HTML;

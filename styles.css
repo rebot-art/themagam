@@ -2038,7 +2038,10 @@ body.room-bg-on{
   /* [2026-09-08] 예전엔 pointer-events:none 이었습니다 — 이제 눌러서 설명을
      여는 자리라 되살립니다. 배지 줄은 좁아서 아래칸을 크게 가리지 않아요. */
 }
-.card-badge{ display: inline-block; }
+.card-badge{ display: inline-block; line-height: 1; height: 1em; }
+/* [2026-11-29 콩] 🙋‍♂️(여러 글자를 이어 붙인 이모지)는 글꼴 기준선이 달라 혼자 아래로 내려앉습니다 — 살짝 끌어올려 중심선을 맞춰요.
+   (아직도 낮거나 높아 보이면 이 숫자만 바꾸세요: 음수 = 위로) */
+.card-badge[data-k="인사왕"]{ transform: translateY(-0.14em); }
 /* 누를 수 있다는 표시 — 평소엔 티 나지 않게, 손을 올리면 살짝 떠오릅니다 */
 .card-badges{ cursor: pointer; pointer-events: auto; }
 .card-badges:hover{ filter: brightness(1.12) drop-shadow(0 1px 3px rgba(0,0,0,.35)); }
