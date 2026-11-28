@@ -1854,7 +1854,7 @@
        ⏱ 장인    작업 시간 상위 10 (2026-09-08: 3 → 5, 다른 항목과 같게)
        ✍️ 다작    글자수 상위 10          (콩: "3명은 아쉬워")
        🍅 뽀모왕  뽀모 완주 상위 10
-       📚 완결러  Work Log 회차 마침 5회 이상 (2026-09-08: 18 → 15, 2026-11-21: 15 → 5 — 챕터로 나눠 쓰는 작가도 있어서)
+       📚 완결러  그달 Work Log 회차 '마침' 횟수 상위 10 (2026-09-08: 18회 → 15회, 11-21: 5회, 11-28: 횟수 기준을 없애고 상위 10명)
        🦉 올빼미  23~03시 비중이 가장 높은 사람 (달 5시간 이상 앉은 사람 중)
        🌅 아침형  05~09시 비중이 가장 높은 사람 (둘 중 하나만)
        🌱 새싹    그 달에 처음 온 사람이 출석 기준을 채움
@@ -1862,12 +1862,14 @@
      ===================================================================== */
   const BADGE_META = {
     "개근":   { e: "📅", t: "개근 — 출석률 100%",          c: "그달 출석률 100% (휴가를 뺀 의무 출석일을 다 채우기)" },
-    "장인":   { e: "⏱",  t: "장인 — 작업 시간 상위 10",     c: "그달 작업 시간 상위 10명" },
-    "다작":   { e: "✍️", t: "다작 — 글자수 상위 10",        c: "그달 글자수 상위 10명" },
-    "뽀모왕": { e: "🍅", t: "뽀모왕 — 뽀모 완주 상위 10",   c: "그달 뽀모 완주 횟수 상위 10명" },
-    "완결러": { e: "📚", t: "완결러 — 회차 마침 5회",     c: "Work Log 회차 '마침' 5회 이상" },
-    "올빼미": { e: "🦉", t: "올빼미 — 밤 23~03시 상위 10",  c: "밤 23~03시에 쌓은 작업 시간 상위 10명" },
-    "아침형": { e: "🌅", t: "아침형 — 아침 05~09시 상위 10", c: "아침 05~09시에 쌓은 작업 시간 상위 10명" },
+    "잎파리": { e: "🌿", t: "잎파리 — 2개월 연속 출석 달성", c: "의무 출석일을 두 달 연속 채움 (지난달 + 지지난달)" },
+    "장인":   { e: "⏱",  t: "장인 — 하루 2시간씩 작업",     c: "그달 작업 시간이 '의무 출석일 × 하루 기준(기본 2시간)' 이상" },
+    "다작":   { e: "✍️", t: "다작 — 하루 2000자씩 집필",    c: "그달 글자수가 '의무 출석일 × 하루 기준(기본 2000자)' 이상" },
+    "뽀모왕": { e: "🍅", t: "뽀모왕 — 하루 뽀모 6개씩",     c: "그달 뽀모 완주가 '의무 출석일 × 하루 기준(기본 6개)' 이상" },
+    "완결러": { e: "📚", t: "완결러 — 회차 마침 달성",      c: "그달 Work Log 회차 '마침'을 1번이라도 함" },
+    "인사왕": { e: "🙋‍♂️", t: "인사왕 — 대화 상위 20",       c: "그달 채팅 보낸 줄 수(하루 100줄까지) 상위 20명" },
+    "올빼미": { e: "🦉", t: "올빼미 — 밤 23~03시 상위 20",  c: "밤 23~03시에 쌓은 작업 시간 상위 20명" },
+    "아침형": { e: "🌅", t: "아침형 — 아침 05~09시 상위 20", c: "아침 05~09시에 쌓은 작업 시간 상위 20명" },
     "새싹":   { e: "🌱", t: "새싹 — 첫 달에 출석 기준 달성", c: "들어온 첫 달에 출석 기준을 채우면 (한 번만)" }
   };
   let _배지캐시 = { key: "", 값: null };   // { key: "2026-08|48", 값: {닉:[...]} }
@@ -1875,18 +1877,10 @@
   /* 🎖️ 배지 현황 — 달마다 어떤 배지를 누가 받았는지 한눈에 (2026-11-21)
      카드에만 보이던 것을 관리자 화면에도 보여 줍니다. 값은 배지뽑기가 이미 센 것이라
      서버 요청은 0 입니다. 📚 완결러는 방장 화면에서만 셉니다(worklog 는 방장만 읽힘). */
-  function 배지현황그리기(ymKey) {
-    const box = el("adm-badge-box");
-    if (!box) return;
-    const out = _배지현황[ymKey];
-    const 제목 = `<div class="adm-chart-h"><span class="adm-chart-t">🎖️ 배지 현황</span></div>`;
-    if (!out) {
-      box.innerHTML = 제목 + `<p class="adm-chart-sub">배지는 <b>지난달과 이번 달</b>만 계산해요. 이 달은 계산하지 않았어요.</p>`;
-      return;
-    }
+  function 배지줄그리기(out) {
     const 받은 = {};
     Object.entries(out).forEach(([n, ks]) => (ks || []).forEach(k => { (받은[k] = 받은[k] || []).push(n); }));
-    const 줄들 = Object.keys(BADGE_META).map(k => {
+    return Object.keys(BADGE_META).map(k => {
       const m = BADGE_META[k];
       const 이름들 = (받은[k] || []).slice().sort((x, y) => x.localeCompare(y, "ko"));
       const 뒤 = 이름들.length
@@ -1896,11 +1890,109 @@
         <span style="flex:0 0 96px;font-weight:800" title="${escapeHtml(m.c)}">${m.e} ${escapeHtml(k)}</span>
         <span style="flex:1;line-height:1.5">${뒤}</span></div>`;
     }).join("");
+  }
+
+  function 배지현황그리기(ymKey) {
+    const box = el("adm-badge-box");
+    if (!box) return;
+    const out = _배지현황[ymKey];
+    const 제목 = `<div class="adm-chart-h"><span class="adm-chart-t">🎖️ 배지 현황</span></div>`;
+    if (!out) {
+      box.innerHTML = 제목 + `<p class="adm-chart-sub">배지는 <b>지난달과 이번 달</b>만 계산해요. 이 달은 계산하지 않았어요.</p>`;
+      return;
+    }
     const 안내 = isOwner ? "" :
-      `<p class="adm-chart-sub">📚 완결러는 방장 화면에서만 계산돼요(운영진 화면에서는 비어 보입니다).</p>`;
+      `<p class="adm-chart-sub">📚 완결러·🙋‍♂️ 인사왕은 방장 화면에서만 계산돼요(운영진 화면에서는 비어 보입니다).</p>`;
+    /* 🎚 기준 숫자 (방장만 바꿈) — 바꾸면 아래 명단이 바로 다시 셈해져 "몇 명이 받는지" 미리 보입니다 */
+    const 규칙 = _배지규칙 || 배지기본;
+    const 칸 = [
+      ["장인", "하루", "시간"], ["다작", "하루", "자"], ["뽀모왕", "하루", "개"],
+      ["완결러", "마침", "회 이상"], ["인사왕", "상위", "명"], ["올빼미", "상위", "명"], ["아침형", "상위", "명"]
+    ];
+    const 기준판 = isOwner && _배지원값[ymKey] ? `
+      <div id="adm-badge-rules" style="margin:6px 0 10px;padding:8px 10px;border-radius:10px;background:rgba(0,0,0,.04);line-height:2">
+        <div style="font-weight:800;margin-bottom:2px">🎚 이 달 기준 <span style="font-weight:400;opacity:.65">(숫자를 바꾸면 아래 명단이 바로 달라져요)</span></div>
+        ${칸.map(([k, 앞, 뒤]) => `<span style="display:inline-block;margin-right:12px;white-space:nowrap">${BADGE_META[k].e} ${k} ${앞}
+          <input type="number" min="1" step="any" data-br="${k}" value="${규칙[k]}" style="width:64px"> ${뒤}</span>`).join("")}
+        <div><button type="button" id="adm-badge-save" class="adm-btn">이 기준으로 확정</button>
+        <span id="adm-badge-save-msg" class="adm-chart-sub" style="margin-left:8px">장인·다작·뽀모왕은 <b>의무 출석일 ×</b> 하루 기준이에요</span></div>
+      </div>` : "";
     box.innerHTML = 제목 +
       `<p class="adm-chart-sub">${ymKey} 기록 기준 · 본방 카드는 지난달 배지를 닉네임 앞에 달아요</p>` +
-      줄들 + 안내;
+      기준판 + `<div id="adm-badge-lines">${배지줄그리기(out)}</div>` + 안내;
+    if (!기준판) return;
+    const 초안 = () => {
+      const r = { ...배지기본 };
+      box.querySelectorAll("input[data-br]").forEach(i => { const x = Number(i.value); if (x > 0) r[i.dataset.br] = x; });
+      return r;
+    };
+    box.querySelectorAll("input[data-br]").forEach(i => i.addEventListener("input", () => {
+      const lines = el("adm-badge-lines");
+      if (lines) lines.innerHTML = 배지줄그리기(배지셈(_배지원값[ymKey], 초안()));
+      const m = el("adm-badge-save-msg");
+      if (m) m.textContent = "👀 미리보기예요 — 아직 저장 전이에요";
+    }));
+    el("adm-badge-save")?.addEventListener("click", async () => {
+      const m = el("adm-badge-save-msg");
+      try {
+        const r = 초안();
+        await db.ref("config/badgeRules").set(r);
+        _배지규칙 = r;
+        const 새 = 배지셈(_배지원값[ymKey], r);
+        _배지현황[ymKey] = 새;
+        _배지캐시 = { key: `${ymKey}|${Object.keys(_배지원값[ymKey].work).length}`, 값: null };
+        await 명단굳히기(ymKey, _배지원값[ymKey].rateRows, 새);
+        if (m) m.textContent = "✅ 저장하고 이 달 배지를 다시 굳혔어요";
+      } catch (e) { if (m) m.textContent = "저장하지 못했어요 — 방장 계정인지 확인해 주세요"; }
+    });
+  }
+
+  /* =====================================================================
+     🎖️ 배지 기준 (2026-11-28 개편 — 콩 "순위 느낌 말고 두루두루 활동하는 느낌으로")
+     ---------------------------------------------------------------------
+     📅개근·🌿잎파리·⏱장인·✍️다작·🍅뽀모왕·📚완결러 = **문턱을 넘으면 전원** (상한 없음)
+       장인/다작/뽀모왕 = 의무 출석일(r.need) × 하루 기준.  완결러 = 마침 1회 이상.
+       🌿 = 이번 달·앞달 둘 다 개근.
+     🦉올빼미·🌅아침형 = 그 시간대 작업 시간 상위 N명.   🌱새싹 = 그대로.
+     숫자는 config/badgeRules 에 두고(방장만 저장), 관리자 '배지 현황'에서
+     미리보기(몇 명 받는지)를 보며 정합니다. 안 정해 두면 아래 기본값.
+     ===================================================================== */
+  const 배지기본 = { 장인: 2, 다작: 2000, 뽀모왕: 6, 완결러: 1, 올빼미: 20, 아침형: 20, 인사왕: 20 };
+  const HI_DAY_CAP = 100;   // 🙋‍♂️ 인사왕·명예 멤버 인사 점수 — 하루 채팅 줄은 100줄까지만 (도배 방지)
+  let _배지규칙 = null;
+  const _배지원값 = {};   // { 달: 센 값들 } — 미리보기가 서버 없이 다시 셉니다
+  async function 배지규칙읽기() {
+    if (_배지규칙) return _배지규칙;
+    let v = {};
+    try { v = (await db.ref("config/badgeRules").once("value")).val() || {}; } catch (e) {}
+    _배지규칙 = { ...배지기본 };
+    Object.keys(배지기본).forEach(k => { const x = Number(v[k]); if (x > 0) _배지규칙[k] = x; });
+    return _배지규칙;
+  }
+  function 배지셈(원, 규칙) {
+    const out = {};
+    const 주기 = (n, k) => { (out[n] = out[n] || []).push(k); };
+    const 상위 = (값들, n) => Object.entries(값들)
+      .filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]).slice(0, n).map(([k]) => k);
+    const 개근 = new Set();
+    원.rateRows.forEach(r => {
+      if (r.state === "ok" && r.need > 0 && !r.out) {
+        개근.add(r.n); 주기(r.n, "개근");
+        if (원.앞개근 && 원.앞개근.has(r.n)) 주기(r.n, "잎파리");
+        if (원.firstSeen && String(원.firstSeen[r.n] || "").startsWith(원.ymKey)) 주기(r.n, "새싹");
+      }
+      if (!(r.need > 0)) return;
+      if ((원.work[r.n] || 0) >= 규칙.장인 * 3600000 * r.need) 주기(r.n, "장인");
+      if ((원.words[r.n] || 0) >= 규칙.다작 * r.need) 주기(r.n, "다작");
+      if ((원.pomo[r.n] || 0) >= 규칙.뽀모왕 * r.need) 주기(r.n, "뽀모왕");
+    });
+    if (원.완결읽음) Object.entries(원.마침).forEach(([n, c]) => { if (c >= 규칙.완결러 && c > 0) 주기(n, "완결러"); });
+    if (원.완결읽음) 상위(원.hi, 규칙.인사왕).forEach(n => 주기(n, "인사왕"));   // 방장 화면에서만 셈
+    상위(원.night, 규칙.올빼미).forEach(n => 주기(n, "올빼미"));
+    상위(원.morn, 규칙.아침형).forEach(n => 주기(n, "아침형"));
+    const 차례 = Object.keys(BADGE_META);
+    Object.keys(out).forEach(n => { out[n] = 차례.filter(k => out[n].includes(k)); });
+    return out;
   }
 
   async function 배지뽑기({ ymKey, nicks, rateRows, minsByNick, segsByNick, wordMonth, firstSeen }) {
@@ -1918,58 +2010,32 @@
     if (!최근두달().includes(ymKey)) return null;
     const 열쇠 = `${ymKey}|${nicks.length}`;
     if (_배지캐시.key === 열쇠 && _배지캐시.값) return _배지캐시.값;
-    const out = {};
-    const 주기 = (n, k) => { (out[n] = out[n] || []).push(k); };
-    const 상위 = (값들, n) => Object.entries(값들)
-      .filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]).slice(0, n).map(([k]) => k);
+    const 규칙 = await 배지규칙읽기();
+    const work = {}, night = {}, morn = {}, words = {}, pomo = {}, 마침 = {}, hi = {};
     try {
-      /* 📅 개근 · 🌱 새싹 */
-      rateRows.forEach(r => {
-        if (!(r.state === "ok" && r.need > 0 && !r.out)) return;
-        주기(r.n, "개근");
-        if (firstSeen && String(firstSeen[r.n] || "").startsWith(ymKey)) 주기(r.n, "새싹");
-      });
-      /* ⏱ 장인 — Write+Job(multi 70%) 분 합계 · 🦉🌅 시간대 비중 */
-      const work = {}, night = {}, morn = {}, total = {};
+      /* ⏱ 장인 · 🦉🌅 — 구간을 15분씩 잘라 시각을 봅니다(자정을 걸쳐도 됨) */
       nicks.forEach(n => {
-        let w = 0, nt = 0, mo = 0, tt = 0;
+        let w = 0, nt = 0, mo = 0;
         Object.values(segsByNick[n] || {}).forEach(list => list.forEach(sg => {
           const ms = sg.b - sg.a;
           w += 작업ms(sg.s, ms);     // Write 전액 · Job/multiT 는 방의 공용 셈(작업ms) 그대로
-          /* 시간대 — 구간을 15분씩 잘라 시각을 봅니다(자정을 걸쳐도 됨) */
           for (let t = sg.a; t < sg.b; t += 900000) {
             const h = new Date(t).getHours();
             const step = Math.min(900000, sg.b - t);
-            tt += step;
             if (h >= 23 || h < 3) nt += step;
             if (h >= 5 && h < 9) mo += step;
           }
         }));
-        work[n] = w; night[n] = nt; morn[n] = mo; total[n] = tt;
+        work[n] = w; night[n] = nt; morn[n] = mo;
       });
-      상위(work, 10).forEach(n => 주기(n, "장인"));
-      /* ★ [고침 2026-09-08 — 콩 "한 명한테만 주는 거였구나 ㅜㅜ, 채운
-         순으로 각각 5명씩"] 처음엔 **비중(제 작업 중 밤 비율)이 가장 높은
-         한 명**만 줬습니다. 그러면 밤에 오래 해도 낮에도 앉아 있으면
-         비중이 희석돼 밀리고, 무엇보다 딱 한 명이라 서운했어요.
-         이제 다른 배지들과 같은 결로 — **그 시간대에 쌓은 시간 총량
-         상위 5명**. 밤·아침 둘 다 많이 한 사람은 둘 다 받습니다
-         (그래서 한 사람이 8종을 다 받을 수도 있어요 — 카드도 8개까지
-          답니다). 표본이 작은 사람을 거르던 5시간 문턱은 뺐습니다 —
-         총량으로 줄 세우면 애초에 위로 못 올라오니까요. */
-      상위(night, 10).forEach(n => 주기(n, "올빼미"));
-      상위(morn, 10).forEach(n => 주기(n, "아침형"));
       /* ✍️ 다작 — wordlog/{날}/{닉}.total */
-      const words = {};
       Object.values(wordMonth || {}).forEach(day => Object.entries(day || {}).forEach(([n, r]) => {
         if (!nicks.includes(n)) return;
         words[n] = (words[n] || 0) + Math.max(0, Number(r?.total || 0));
       }));
-      상위(words, 10).forEach(n => 주기(n, "다작"));
       /* 🍅 뽀모왕 — users/{닉}/pomoSessions/{날}.count
          ★ 하루 상한 12개(12×25분=5시간, 작업시간 상한과 같은 잣대) — 타이머만 밤새 돌리는 경우 방지 */
       const POMO_DAY_CAP = 12;
-      const pomo = {};
       await Promise.all(nicks.map(async n => {
         try {
           const v = (await db.ref(`users/${n}/pomoSessions`).once("value")).val() || {};
@@ -1978,23 +2044,39 @@
           pomo[n] = c;
         } catch (e) { pomo[n] = 0; }
       }));
-      상위(pomo, 10).forEach(n => 주기(n, "뽀모왕"));
+      /* 🙋‍♂️ 인사왕 — users/{닉}/useLog/{날}.c (채팅 보낸 줄) 를 하루 100줄까지만 쳐서 그달 합계 */
+      if (isOwner) await Promise.all(nicks.map(async n => {   // useLog 는 본인·방장만 읽힘
+        try {
+          const v = (await db.ref(`users/${n}/useLog`).orderByKey().startAt(`${ymKey}-01`).endAt(`${ymKey}-31`).once("value")).val() || {};
+          let c = 0;
+          Object.values(v).forEach(o => { c += Math.min(HI_DAY_CAP, Math.max(0, Number(o && o.c || 0))); });
+          hi[n] = c;
+        } catch (e) { hi[n] = 0; }
+      }));
       /* 📚 완결러 — worklog/{닉}/ep 에서 done && doneDay 가 그 달.
-         ★ 방장만 읽을 수 있는 자리라, 운영진 화면에서는 아예 묻지 않습니다
-           (거절될 요청을 48번 보내 봐야 통신량만 씁니다). */
+         ★ 방장만 읽을 수 있는 자리라, 운영진 화면에서는 아예 묻지 않습니다(마침 이 비어 있음). */
       if (isOwner) {
         await Promise.all(nicks.map(async n => {
           try {
             const v = (await db.ref(`worklog/${n}/ep`).once("value")).val() || {};
-            const c = Object.values(v).filter(x => x && x.done && String(x.doneDay || "").startsWith(ymKey)).length;
-            if (c >= 5) 주기(n, "완결러");
+            마침[n] = Object.values(v).filter(x => x && x.done && String(x.doneDay || "").startsWith(ymKey)).length;
           } catch (e) {}
         }));
       }
     } catch (e) { console.warn("[adm badges]", e); }
+    /* 🌿 잎파리 — 앞달 개근 명단(honors/{앞달}/list)이 재료. 이미 굳어 있는 값 한 줄만 읽습니다. */
+    let 앞개근 = null;
+    try {
+      const [yy, mm] = ymKey.split("-").map(Number);
+      const pd = new Date(yy, mm - 2, 1);
+      const 앞 = `${pd.getFullYear()}-${String(pd.getMonth() + 1).padStart(2, "0")}`;
+      const v = (await db.ref(`honors/${앞}/list`).once("value")).val();
+      if (v) 앞개근 = new Set(Array.isArray(v) ? v : Object.values(v));
+    } catch (e) {}
+    const 원 = { ymKey, rateRows, firstSeen, work, night, morn, words, pomo, 마침, hi, 앞개근, 완결읽음: !!isOwner };
+    _배지원값[ymKey] = 원;
+    const out = 배지셈(원, 규칙);
     /* 순서를 고정해 둡니다 — 카드에 늘 같은 차례로 */
-    const 차례 = Object.keys(BADGE_META);
-    Object.keys(out).forEach(n => { out[n] = 차례.filter(k => out[n].includes(k)); });
     _배지캐시 = { key: 열쇠, 값: out };
     return out;
   }
@@ -3417,7 +3499,7 @@
                    HONOR_ACT 상한으로 잘라 더한 값 (2026-11-20 콩 — 기록은 그날부터 쌓여요)
        · 자격    = 출석률 60% 이상(HONOR_MIN_RATE) + 점수 0 초과 → 점수 순 최대 7명 (2026-11-20 콩)
        · 분기마다 자동으로도 뽑습니다 — 아래 autoHonor (2027-01-01 부터)
-       · 점수    = 출석률 40% + 작업시간 30% + 글자수 15% + 활동 15%
+       · 점수    = 출석률 30% + 작업시간 30% + 글자수 15% + 활동 15% + 인사 10% (2026-11-28 콩: 인사 = 채팅 줄, 하루 100줄까지)
                    (작업시간·글자수·활동은 후보 중 1등을 100% 로 놓고 견줍니다)
                    ★ 그 기간에 활동 기록이 아무도 없으면(기록 시작 전 기간) 활동을 빼고
                      나머지 셋의 비율(40:30:15)로 100% 를 채웁니다.
@@ -3435,8 +3517,8 @@
   /* [2026-11-20 콩] 방 활동 — 하루마다 네 가지를 각자 상한까지만 치고, 네 가지를 평균 냅니다.
      (연타·도배로 점수를 올리지 못하게. 기록 자체는 그대로 남으니 상한은 언제든 바꿀 수 있어요.)
        h 하트·응원 보낸 수 / c 채팅 보낸 줄 / s 화면 공유한 분 / m 그날 써 본 메뉴 종류 */
-  const HONOR_ACT = { h: 5, c: 30, s: 120, m: 6 };
-  const HONOR_W = { 출석: 0.40, 작업: 0.30, 글자: 0.15, 활동: 0.15 };
+  const HONOR_ACT = { h: 5, s: 120, m: 6 };   // [2026-11-28 콩] 채팅은 활동에서 빼서 '인사' 점수로 따로 (HI_DAY_CAP)
+  const HONOR_W = { 출석: 0.30, 작업: 0.30, 글자: 0.15, 활동: 0.15, 인사: 0.10 };   // [2026-11-28 콩] 출석 40→30, 인사 10 신설
   /* [2026-11-20 콩] 최소 출석률 — 이 아래는 점수가 높아도 뽑지 않아요 (사람 눈 없이 자동으로 뽑아도 안심되게) */
   const HONOR_MIN_RATE = 0.6;
   let _honorRows = [];
@@ -3529,27 +3611,34 @@
         let words = 0;
         Object.values(wl).forEach(day => { words += Math.max(0, Number(day && day[n] && day[n].total || 0)); });
         /* 방 활동 — 날마다 네 가지를 상한까지만 쳐서 평균, 그걸 기간 동안 더합니다 */
-        let act = 0;
+        let act = 0, 인사 = 0;
         const 합 = { h: 0, c: 0, s: 0 }, 메뉴들 = {};
         Object.keys(useLog || {}).forEach(d => {
           const x = useLog[d] || {};
           const h = Math.max(0, Number(x.h || 0)), c = Math.max(0, Number(x.c || 0)), sm = Math.max(0, Number(x.s || 0));
           const mk = Object.keys(x.m || {});
           합.h += h; 합.c += c; 합.s += sm; mk.forEach(k => { 메뉴들[k] = true; });
-          act += (Math.min(h, HONOR_ACT.h) / HONOR_ACT.h + Math.min(c, HONOR_ACT.c) / HONOR_ACT.c
-                + Math.min(sm, HONOR_ACT.s) / HONOR_ACT.s + Math.min(mk.length, HONOR_ACT.m) / HONOR_ACT.m) / 4;
+          act += (Math.min(h, HONOR_ACT.h) / HONOR_ACT.h
+                + Math.min(sm, HONOR_ACT.s) / HONOR_ACT.s + Math.min(mk.length, HONOR_ACT.m) / HONOR_ACT.m) / 3;
+          인사 += Math.min(c, HI_DAY_CAP);
         });
-        rows.push({ n, rate, 나옴, 기준, work, 꽉찬날, words, act, 합, 메뉴종: Object.keys(메뉴들).length });
+        rows.push({ n, rate, 나옴, 기준, work, 꽉찬날, words, act, 인사, 합, 메뉴종: Object.keys(메뉴들).length });
       }));
 
       const mw = Math.max(1, ...rows.map(r => r.work)), mc = Math.max(1, ...rows.map(r => r.words));
       const ma = Math.max(0, ...rows.map(r => r.act));
-      const 활동있음 = ma > 0;                                  // 기록이 하나라도 있어야 활동을 점수에 넣습니다
-      const W = 활동있음 ? HONOR_W
-        : (() => { const t = HONOR_W.출석 + HONOR_W.작업 + HONOR_W.글자; return { 출석: HONOR_W.출석 / t, 작업: HONOR_W.작업 / t, 글자: HONOR_W.글자 / t, 활동: 0 }; })();
+      const mh = Math.max(0, ...rows.map(r => r.인사));
+      const 활동있음 = ma > 0 || mh > 0;                          // 기록이 하나라도 있어야 활동·인사를 점수에 넣습니다
+      const W = (() => {
+        const 쓰 = { 출석: 1, 작업: 1, 글자: 1, 활동: ma > 0 ? 1 : 0, 인사: mh > 0 ? 1 : 0 };
+        const t = Object.keys(쓰).reduce((a, k) => a + HONOR_W[k] * 쓰[k], 0);
+        const w = {}; Object.keys(쓰).forEach(k => { w[k] = HONOR_W[k] * 쓰[k] / t; });
+        return w;
+      })();
       rows.forEach(r => {
-        r.활동률 = 활동있음 ? r.act / ma : 0;
-        r.score = r.rate * W.출석 + (r.work / mw) * W.작업 + (r.words / mc) * W.글자 + r.활동률 * W.활동;
+        r.활동률 = ma > 0 ? r.act / ma : 0;
+        r.인사률 = mh > 0 ? r.인사 / mh : 0;
+        r.score = r.rate * W.출석 + (r.work / mw) * W.작업 + (r.words / mc) * W.글자 + r.활동률 * W.활동 + r.인사률 * W.인사;
       });
       const 후보 = rows.filter(r => r.나옴 > 0)
         .sort((a, b) => b.score - a.score || a.n.localeCompare(b.n, "ko"));
@@ -3565,10 +3654,10 @@
           <label class="adm-row" style="cursor:pointer;">
             <input type="checkbox" data-honor-nick="${escapeHtml(r.n)}"${체크.has(r.n) ? " checked" : ""}>
             <span class="n">${i + 1}. ${escapeHtml(r.n)}</span>
-            <span class="s">출석 <b>${Math.round(r.rate * 100)}%</b> (${r.나옴}/${r.기준}일)${r.rate < HONOR_MIN_RATE ? ` <small style="color:#B5533C">(${Math.round(HONOR_MIN_RATE * 100)}% 미만 — 뽑기에서 제외)</small>` : ""} · 작업 <b>${분(r.work)}</b>${r.꽉찬날 ? ` <small style="opacity:.6">(5시간 상한 ${r.꽉찬날}일)</small>` : ""} · 글자 <b>${r.words.toLocaleString()}</b> · 활동 <b>${활동있음 ? Math.round(r.활동률 * 100) + "%" : "—"}</b>${활동있음 ? ` <small style="opacity:.6">(하트 ${r.합.h} · 채팅 ${r.합.c} · 화공 ${r.합.s}분 · 메뉴 ${r.메뉴종}종)</small>` : ""} · 점수 ${(r.score * 100).toFixed(1)}</span>
+            <span class="s">출석 <b>${Math.round(r.rate * 100)}%</b> (${r.나옴}/${r.기준}일)${r.rate < HONOR_MIN_RATE ? ` <small style="color:#B5533C">(${Math.round(HONOR_MIN_RATE * 100)}% 미만 — 뽑기에서 제외)</small>` : ""} · 작업 <b>${분(r.work)}</b>${r.꽉찬날 ? ` <small style="opacity:.6">(5시간 상한 ${r.꽉찬날}일)</small>` : ""} · 글자 <b>${r.words.toLocaleString()}</b> · 활동 <b>${ma > 0 ? Math.round(r.활동률 * 100) + "%" : "—"}</b>${ma > 0 ? ` <small style="opacity:.6">(하트 ${r.합.h} · 화공 ${r.합.s}분 · 메뉴 ${r.메뉴종}종)</small>` : ""} · 인사 <b>${mh > 0 ? Math.round(r.인사률 * 100) + "%" : "—"}</b>${mh > 0 ? ` <small style="opacity:.6">(채팅 ${r.합.c}줄)</small>` : ""} · 점수 ${(r.score * 100).toFixed(1)}</span>
           </label>`).join("") + `</div>` : `<div class="adm-msg">후보가 없어요.</div>`;
       const 비율 = 활동있음
-        ? `출석 ${Math.round(W.출석 * 100)} · 작업 ${Math.round(W.작업 * 100)} · 글자 ${Math.round(W.글자 * 100)} · 활동 ${Math.round(W.활동 * 100)}`
+        ? `출석 ${Math.round(W.출석 * 100)} · 작업 ${Math.round(W.작업 * 100)} · 글자 ${Math.round(W.글자 * 100)} · 활동 ${Math.round(W.활동 * 100)} · 인사 ${Math.round(W.인사 * 100)}`
         : `이 기간엔 활동 기록이 아직 없어서 활동은 뺐어요 → 출석 ${Math.round(W.출석 * 100)} · 작업 ${Math.round(W.작업 * 100)} · 글자 ${Math.round(W.글자 * 100)}`;
       msg("adm-honor-msg", `${후보.length}명을 견줬어요 (${비율}) · 출석 ${Math.round(HONOR_MIN_RATE * 100)}% 이상인 분 중 1~${HONOR_MAX}등에 체크해 뒀어요. 바꿔도 됩니다 (최대 ${HONOR_MAX}명).`);
   }
@@ -3995,7 +4084,7 @@
       loadAttendance(_attOffset);
     });
     el("adm-att-reload")?.addEventListener("click", () => {
-      _굳힌달.clear();                       // 🎖️ 배지도 다시 뽑습니다
+      _굳힌달.clear(); _배지규칙 = null;                       // 🎖️ 배지도 다시 뽑습니다
       for (const k in _명단본값) delete _명단본값[k];   // 🏅 명단도 서버와 다시 맞춥니다
       loadAttendance(_attOffset, { 다시읽기: true });
     });
