@@ -2062,7 +2062,13 @@
       if (isOwner) {
         await Promise.all(nicks.map(async n => {
           try {
-            const v = (await db.ref(`worklog/${n}/ep`).once("value")).val() || {};
+            /* ★ [2026-11-29 콩 "한 명밖에 안 잡혀"] ✓ '마친 것 치우기'를 누르면 회차가 ep → box 로 **이사**합니다(같은 줄 그대로).
+               ep 만 읽으면 치워 둔 마침이 전부 빠졌어요 — 둘 다 읽어 id 로 합칩니다. */
+            const [e1, e2] = await Promise.all([
+              db.ref(`worklog/${n}/ep`).once("value"),
+              db.ref(`worklog/${n}/box`).once("value")
+            ]);
+            const v = { ...(e2.val() || {}), ...(e1.val() || {}) };
             마침[n] = Object.values(v).filter(x => x && x.done && String(x.doneDay || "").startsWith(ymKey)).length;
           } catch (e) {}
         }));
