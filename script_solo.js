@@ -501,10 +501,10 @@
     try {
       const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - 1);
       const 지난 = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
-      const 종류 = ["개근", "잎파리", "장인", "다작", "뽀모왕", "완결러", "인사왕", "올빼미", "아침형", "새싹"];
+      const 종류 = ["개근", "이파리", "장인", "다작", "뽀모왕", "완결러", "인사왕", "올빼미", "아침형", "새싹"];
       const badges = {};
       _친구.forEach(f => {
-        if (f.idx === 0) { badges[f.nick] = ["개근", "잎파리", "장인", "다작", "뽀모왕", "완결러", "인사왕", "올빼미", "새싹"]; return; }
+        if (f.idx === 0) { badges[f.nick] = ["개근", "이파리", "장인", "다작", "뽀모왕", "완결러", "인사왕", "올빼미", "새싹"]; return; }
         const n = f.idx % 4;                       // 0~3개
         const pick = [];
         for (let i = 0; i < n; i++) pick.push(종류[(f.idx * 3 + i * 2) % 종류.length]);
