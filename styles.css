@@ -6953,6 +6953,7 @@ html[data-theme-style="studio"] .user-card{
 
 /* ⚙️ 알약은 이름표가 이모지 하나뿐이라 좁게 (콩 지정) */
 #dock-pill-sroom .dock-pill-label{ letter-spacing: 0; }
+#dock-pill-groom .dock-pill-label{ letter-spacing: 0; }
 /* 판 폭은 **챗과 똑같이** — 콩 2026-08-29.
    ★ 값을 여기 또 적지 않습니다. 아래 #dock-panel-chat 규칙에 ⚙️ 를
      나란히 붙여 뒀어요 (styles.css 의 "알약 판 폭" 자리).
@@ -10482,6 +10483,7 @@ html[data-theme-style="ink"] .pomo-bar-track.day i{ background: var(--me); }
    둘이 조용히 어긋납니다. 하는 일이 같으니 몸집도 같이 갑니다. */
 #dock-panel-chat,
 #dock-panel-sroom,
+#dock-panel-groom,
 #dock-panel-proom{ width: min(352px, calc(100vw - 24px)); }
 /* ☕ 수다방 520 → 416 → 374 (2026-08-13 다시 10% 줄임) */
 
@@ -11457,19 +11459,19 @@ body.narrow-chat-focus .dock-bar > :last-child{ margin-right: auto; }
 .wl-pjb{ display: none; border-top: 1px dashed var(--border); padding: 8px 10px 10px; background: var(--fill-1); }
 .wl-pjr.open .wl-pjb{ display: block; }
 
-/* 회차표 — 15개씩 3열, 세로로 읽힙니다 (1~5 / 6~10 / 11~15) */
+/* 회차표 — 10개씩 2열, 세로로 읽힙니다 (1~5 / 6~10) — 2026-12-01 콩: 15개 → 10개 */
 .wl-epnav{ display: flex; align-items: center; justify-content: flex-end; gap: 5px;
   margin-bottom: 6px; font-size: 11px; color: var(--sub-muted); }
 .wl-epnav button{ border: 1px solid var(--border); background: var(--panel);
   color: var(--sub-muted); width: 20px; height: 19px; border-radius: 5px;
   cursor: pointer; font-size: 10px; padding: 0; line-height: 1; }
 .wl-epnav button:disabled{ opacity: .35; cursor: default; }
-.wl-eptbl{ display: grid; grid-template-columns: repeat(3, 1fr);
+.wl-eptbl{ display: grid; grid-template-columns: repeat(2, 1fr);
   border: 1px solid var(--border); border-radius: 7px; overflow: hidden; margin-bottom: 6px; }
 .wl-epc{ border-right: 1px solid var(--border); border-bottom: 1px solid var(--border);
   padding: 4px 7px; font-size: 11.5px; display: flex; gap: 5px; align-items: baseline;
   min-height: 26px; font-variant-numeric: tabular-nums; background: var(--panel); }
-.wl-epc:nth-child(3n){ border-right: none; }
+.wl-epc:nth-child(2n){ border-right: none; }
 .wl-epc i{ width: 5px; height: 5px; border-radius: 999px; flex: 0 0 auto; }
 .wl-epc .e{ font-weight: 700; flex: 0 0 auto; font-size: 11px; }
 .wl-epc .c{ color: var(--sub-muted); flex: 1 1 auto; text-align: right; }

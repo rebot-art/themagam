@@ -875,24 +875,24 @@
       let 표 = "";
       if (열림) {
         const 쪽 = _회페이지[id] || 0;
-        const 총쪽 = Math.max(1, Math.ceil(Math.max(최대, 15) / 15));
-        const 시작 = 쪽 * 15 + 1;
+        const 총쪽 = Math.max(1, Math.ceil(Math.max(최대, 10) / 10));   // [2026-12-01 콩] 한 쪽 15개 → 10개
+        const 시작 = 쪽 * 10 + 1;
         const 칸 = [];
-        for (let n = 0; n < 15; n++) {
+        for (let n = 0; n < 10; n++) {
           const 번 = 시작 + n, rec = m[String(번)];
           칸.push(rec ? 회차칸(rec, `${번}${u}`) : `<div class="wl-epc none"><span class="e">${번}</span></div>`);
         }
-        /* 세로로 읽히게 열 우선으로 다시 깝니다 (1~5 / 6~10 / 11~15) */
+        /* 세로로 읽히게 열 우선으로 다시 깝니다 (1~5 / 6~10 — 2열) */
         const 세로 = [];
-        for (let r = 0; r < 5; r++) for (let c = 0; c < 3; c++) 세로.push(칸[c * 5 + r]);
+        for (let r = 0; r < 5; r++) for (let c = 0; c < 2; c++) 세로.push(칸[c * 5 + r]);
         표 = `<div class="wl-pjb">
           ${글자.length && 쪽 === 0 ? `<div class="wl-eptbl">${
             글자.map(k => 회차칸(m[k], esc(k))).join("")
-            + Array((3 - 글자.length % 3) % 3).fill(`<div class="wl-epc none"></div>`).join("")
+            + Array((2 - 글자.length % 2) % 2).fill(`<div class="wl-epc none"></div>`).join("")
           }</div>` : ""}
           <div class="wl-epnav">
             <button data-wl="ep" data-id="${id}" data-v="-1" ${쪽 === 0 ? "disabled" : ""}>‹</button>
-            <span>${u} 이동 · ${시작}–${시작 + 14}</span>
+            <span>${u} 이동 · ${시작}–${시작 + 9}</span>
             <button data-wl="ep" data-id="${id}" data-v="1" ${쪽 >= 총쪽 - 1 ? "disabled" : ""}>›</button>
           </div>
           <div class="wl-eptbl">${세로.join("")}</div>

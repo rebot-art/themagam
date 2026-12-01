@@ -917,6 +917,8 @@
     _attachStream(stream);
 
     _sharing = true;
+    /* 🖥 화공방(script_groom.js)에 알립니다 — 화공을 켜는 순간 자동 입장 */
+    try { window.dispatchEvent(new CustomEvent("share-state", { detail: { on: true } })); } catch (e) {}
     try { window.Activity?.add("share", "화면 공유 시작"); } catch (e) {}
     _표시남기기(true);
 
@@ -960,6 +962,7 @@
   async function stopScreenShare() {
     const wasSharing = _sharing;
     _sharing = false;
+    if (wasSharing) { try { window.dispatchEvent(new CustomEvent("share-state", { detail: { on: false } })); } catch (e) {} }
     if (wasSharing) { try { window.Activity?.add("share", "화면 공유 종료"); } catch (e) {} }
     _표시남기기(false);          // 내 손으로 껐으니 다음에 안 물어봅니다
 

@@ -90,6 +90,10 @@
        펴 두고 펜 하나로 번갈아 쓰는 셈이에요. 글칸이 없는 쪽에는
        "여기에 쓰기" 줄이 남아서, 누르면 펜이 그리로 옵니다.
        ===================================================================== */
+    /* [2026-12-01] 🖥 화공방 — **챗과 뽀모방 사이** (콩 지정). 화면 공유(화공)를 켜면 자동 입장.
+       ★ 화공 중이 아닌 사람이 누르면 **아무 반응도 없습니다** — 판도, 안내 문구도 안 뜹니다 (콩: "이거 뭐야 싶게").
+         그 문지기는 아래 알약 클릭 처리의 gate 한 줄입니다 (script_groom.js 의 imInGroom). */
+    { id: "groom",  label: "🖥 화공방", stay: true, size: 1.2, minRatio: 0.6, move: null, drag: true, resize: true, gate: "imInGroom" },
     /* [2026-08-29] ⏱️ 뽀모방 — **수다방 오른쪽**에 (콩 지정 08-30) — 뽀모가 **늘 돌고 있는** 방. 누구나 들어옵니다.
        ★ 알약 🍅 Pomodoro 와는 아무 상관 없습니다. 그건 각자 켜고 끄는
          것이고, 이쪽은 시계처럼 저 혼자 돌아요 (script_proom.js).
@@ -612,6 +616,8 @@
     if (d.modal) { (typeof d.modal === "string" ? window[d.modal] : window.openWcAll)?.(); return; }
 
     const pid = panelOf(id);
+    /* 🖥 문이 닫힌 방은 어디서 불러도 열리지 않습니다 */
+    if (d.gate && !window[d.gate]?.()) return;
 
     /* 같은 알약을 다시 누르면 닫힙니다 */
     if (_open.has(pid)) { close(pid); return; }
@@ -648,6 +654,7 @@
     if (pid === "help")   window.openHelp?.();
     if (pid === "qna")    window.openQna?.();
     if (pid === "sroom")  window.openSroom?.();
+    if (pid === "groom")  window.openGroom?.();
     if (pid === "proom")  window.openProom?.();
 
     /* =====================================================================
@@ -665,7 +672,7 @@
        ===================================================================== */
     {
       const 채우는것 = { pub: "openPubReview", help: "openHelp", qna: "openQna",
-                        sroom: "openSroom", proom: "openProom" }[pid];
+                        sroom: "openSroom", groom: "openGroom", proom: "openProom" }[pid];
       if (채우는것) setTimeout(() => {
         const body = el("dock-body-" + pid);
         if (!body || body.childElementCount > 0) return;
@@ -700,6 +707,7 @@
     /* ⚙️ 비밀방은 닫으면 듣기를 끊습니다 — 안 끊으면 창을 닫아도 통신이
        이어지고, 무엇보다 명단에서 빠진 뒤에도 잠깐 들립니다 */
     if (pid === "sroom") window.closeSroom?.();
+    if (pid === "groom") window.closeGroom?.();   // 내려도 방엔 남습니다 — 듣기는 화공을 끌 때 끊깁니다
     /* 🎧 [2026-09-21 — 콩] 게시판도 같습니다. 여태 한 번 열면 그 세션 내내
        듣고 있었어요 — 끊겼다 붙을 때마다 그 게시판을 통째로 다시 받았습니다.
        특히 🏢 품평은 **안 시드는** 자리라 계속 자랍니다.
@@ -1013,6 +1021,9 @@
       const pill = e.target.closest("[data-dock]");
       if (pill) {
         const id = pill.dataset.dock;
+        /* 🖥 화공방 — 화공 중이 아니면 눌러도 아무 일 없음 (판·문구·소리 모두 없음) */
+        { const g = DOCK.find(x => x.id === id)?.gate;
+          if (g && !window[g]?.()) return; }
         /* 🍅 [2026-09-10 — 콩] 내려둔 뽀모 알약도 두 번 누르면 멈춤/이어가기.
            BGM 과 똑같은 길입니다 (250ms 기다렸다 한 번이면 열기).
            ★ **내려두고 도는 동안에만** 이 길로 갑니다 —

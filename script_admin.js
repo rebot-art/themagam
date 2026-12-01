@@ -3195,7 +3195,10 @@
     if (!box) return;
     if (!gm || typeof gm !== "object") { box.innerHTML = ""; return; }
     const 오늘 = dayKey(new Date());
-    const 기간시작 = 오늘 >= GREET_COUNT_FROM ? GREET_COUNT_FROM : GREET_START;
+    /* [2026-12-01 콩 "아직 11월 거가 보여"] 인사 규칙은 **한 달에 10회**라, 기간은 이번 달 1일부터 — 달이 바뀌면 저절로 새로 셉니다.
+       (시행 전 달은 옛 기준 그대로. 지난 달 것은 [전체 보기] 로 봅니다.) */
+    const 이번달1일 = `${오늘.slice(0, 7)}-01`;
+    const 기간시작 = 오늘 >= GREET_COUNT_FROM ? 이번달1일 : GREET_START;
     const from = _gmAll ? "0000-00-00" : 기간시작;
     const 글 = (d) => { const [, m, dd] = d.split("-"); return `${+m}/${+dd}`; };
     const rows = Object.keys(gm).map(n => {
@@ -3203,7 +3206,7 @@
       return { n, c: days.length, last: days[days.length - 1] };
     }).filter(r => r.c >= 1)
       .sort((a, b) => b.c - a.c || a.n.localeCompare(b.n, "ko"));
-    const 기간글 = _gmAll ? "전체" : `${글(기간시작)} 부터`;
+    const 기간글 = _gmAll ? "전체" : `${Number(기간시작.slice(5, 7))}월 (${글(기간시작)} 부터)`;
     box.innerHTML = `
       <div class="adm-greet">
         <div class="adm-greet-h"><b>🌸 인사 빼먹은 분들</b>
