@@ -27,6 +27,7 @@
    ===================================================================== */
 (function () {
   "use strict";
+  let _groomPin = 0;          // 열 때 바닥에 붙여 두는 시한 (아래 groom바닥으로 참고) — 맨 위에 둡니다
 
   const GROOM_MAX  = 400;          // 한 번에 들고 있는 줄 수
   const GROOM_LEN  = 2000;         // 한 줄 최대 글자
@@ -325,7 +326,6 @@
      닫혀 있던 판은 스크롤이 0 으로 돌아가고, 열자마자 그리면 높이가 아직 안 잡혀 있어서
      "바닥 근처였나" 판정이 빗나갑니다. 열 때 잠깐(1.5초) **바닥에 붙여 두고**, 그 사이 그려지는 줄도 바닥을 따라갑니다.
      (그림이 늦게 불러와져 키가 늘어나는 경우까지 덮으려고 몇 번 더 내립니다.) */
-  let _groomPin = 0;
   function groom바닥으로() {
     _groomPin = Date.now() + 1500;
     const 내리기 = () => { const c = el("dock-body-groom")?.querySelector(".sr-log"); if (c) c.scrollTop = c.scrollHeight; };
