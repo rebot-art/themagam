@@ -40,7 +40,8 @@
   let _groomOk = false;            // 지금 내가 화공 중(=입장 중)인가
   let _groomBound = false;
   let _groomBusy = false;
-  let _groomSeen = 0;              // 마지막으로 읽은 글의 시각 (안 읽은 수 계산용)
+  const GROOM_SEEN_KEY = "groomSeenT";   // 마지막으로 읽은 글의 시각 — 기기에 남겨서, 화공을 껐다 켜도 읽은 글은 다시 안 셉니다
+  let _groomSeen = Number(window.AppStore?.getItem(GROOM_SEEN_KEY)) || 0;
   let _groomOpen = false;          // 판이 펼쳐져 있나
   let _groom틀 = "";               // 지금 지어 둔 틀의 모양 (아래 그리기 참고)
 
@@ -593,18 +594,18 @@
   /* =====================================================================
      입장 · 퇴장 — 화공을 켜고 끄는 것이 곧 입장과 퇴장입니다
      ===================================================================== */
-  /** 안 읽은 남의 글 수 → 알약 배지. 판이 열려 있으면 곧 읽은 것. */
+  /** 안 읽은 남의 글이 있나 → 알약 붉은 점 (개수는 세지 않습니다 — 비밀방과 같은 결). 판이 열려 있으면 곧 읽은 것. */
+  function groom읽음저장(t) {
+    if (t <= _groomSeen) return;
+    _groomSeen = t;
+    try { window.AppStore?.setItem(GROOM_SEEN_KEY, String(t)); } catch (e) {}
+  }
   function groom안읽음() {
-    if (!_groomOk) { window.dockBadge?.("groom", 0); return; }
+    if (!_groomOk) { window.dockDot?.("groom", false); return; }
     const 나 = groomMe();
-    if (_groomOpen) {
-      const 끝 = _groomRows.length ? _groomRows[_groomRows.length - 1].time : 0;
-      _groomSeen = Math.max(_groomSeen, 끝);
-      window.dockBadge?.("groom", 0);
-      return;
-    }
-    const n = _groomRows.filter(r => r.time > _groomSeen && r.user !== 나).length;
-    window.dockBadge?.("groom", n);
+    const 끝 = _groomRows.length ? _groomRows[_groomRows.length - 1].time : 0;
+    if (_groomOpen) { groom읽음저장(끝); window.dockDot?.("groom", false); return; }
+    window.dockDot?.("groom", _groomRows.some(r => r.time > _groomSeen && r.user !== 나));
   }
 
   function groom알약칠하기() {
@@ -626,7 +627,7 @@
       return;
     }
     _groomOk = true;
-    _groomSeen = 0;
+    _groomSeen = Math.max(_groomSeen, Number(window.AppStore?.getItem(GROOM_SEEN_KEY)) || 0);   // 껐다 켜도 읽은 글은 읽은 채로
     groom묶기();
     groom듣기();
     groom그리기();
@@ -638,11 +639,10 @@
     _groomOk = false;
     groom그만듣기();
     _groomRows = [];
-    _groomSeen = 0;
     _groomOpen = false;
     try { window.dockCloseOne?.("groom"); } catch (e) {}
     try { groom그리기(); } catch (e) {}
-    window.dockBadge?.("groom", 0);
+    window.dockDot?.("groom", false);
     groom알약칠하기();
     if (!있었나 || !window.db) return;
     const uid = groomUid();
