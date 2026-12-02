@@ -34,7 +34,7 @@
   window.leftSide = () => window.SOLO === true || LEFT_MAIN;
   /* 📁 자료실을 왼쪽 사이드 바(공지 아래)로, ⚙️ 비밀방을 오른쪽 옆 탭(데드라인 아래)으로 — 2026-12-02 콩.
      ★ 둘 다 **혼자 방(?solo=1)에서 먼저** 시험합니다. 본방에 켤 때는 아래 두 값을 true 로. */
-  const FILES_LEFT_MAIN = false, SROOM_SIDE_MAIN = false;
+  const FILES_LEFT_MAIN = true, SROOM_SIDE_MAIN = true;
   window.filesLeft = () => window.leftSide() && (window.SOLO === true || FILES_LEFT_MAIN);
   window.sroomSide = () => window.SOLO === true || SROOM_SIDE_MAIN;
   const SIDE_MAIN_ON = true;   // [2026-10-09 콩] 혼자 방 시험을 마치고 본방에도 켰습니다
