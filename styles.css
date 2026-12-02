@@ -13456,6 +13456,24 @@ html.lside-notice #notice-modal .modal-content{
 }
 html.lside-notice #notice-modal .modal-x{ display: none; }
 html.lside-notice #notice-modal .nt-eyebrow{ display: none; }
+/* 📁 자료실 — 가운데 창을 왼쪽 칸 자리에 앉힙니다 (2026-12-02 콩 · 공지 아래, 혼자 방 먼저) — 오른쪽 칸 때와 같은 차림새 */
+html.lside-files .lside-pane{ width: min(400px, max(130px, var(--lside-avail))); border-right-width: 1px; }
+html.lside-files #files-modal{
+  inset: auto; left: 0; right: auto; top: calc(var(--lside-top, 60px) + 37px); width: min(400px, max(130px, var(--lside-avail)));
+  height: calc(var(--lside-h, 60vh) - 37px);
+  padding: 0; background: none; align-items: stretch; justify-content: stretch; z-index: 31;
+}
+html.lside-files #files-modal .modal-content{
+  width: 100%; height: 100%; max-height: none; border-radius: 0; box-shadow: none; border: 0;
+  background: transparent; zoom: 1; display: flex; flex-direction: column; overflow: hidden;
+}
+html.lside-files #files-modal .files-board{ flex: 1 1 auto; min-height: 0; max-height: none; overflow-y: auto; overscroll-behavior: contain; }
+html.lside-files #files-modal .fl-list{ flex: 1 1 auto; min-height: 90px; max-height: none; }
+html.lside-files #files-modal .modal-x{ display: none; }
+html.lside-files #files-modal .modal-title{ display: none; }
+html.lside-files #files-modal .fl-n{ white-space: normal; overflow: visible; text-overflow: clip; word-break: break-all; line-height: 1.3; }
+/* ⚙️ 비밀방이 오른쪽 옆 탭으로 이사한 방 — 아래 알약 줄의 ⚙️ 은 감춥니다 (2026-12-02 콩) */
+html.sroom-side #dock-pill-sroom{ display: none !important; }
 /* 아래 알약 줄의 공지 알약은 왼쪽 탭이 맡습니다 */
 html.lefttabs-on #dock-pill-notice{ display: none !important; }
 /* 카드 마당 — 왼쪽 여백 (탭 줄 40px + 열린 칸) */
@@ -13463,4 +13481,5 @@ html.lefttabs-on #dock-pill-notice{ display: none !important; }
   html.lefttabs-on .cards-area{ padding-left: var(--side-strip, 40px); }
   html.left-members.lefttabs-on .cards-area{ padding-left: calc(min(250px, max(130px, var(--lside-avail))) + var(--side-strip, 40px)); }
   html.lside-notice.lefttabs-on .cards-area{ padding-left: calc(min(400px, max(130px, var(--lside-avail))) + var(--side-strip, 40px)); }
+  html.lside-files.lefttabs-on .cards-area{ padding-left: calc(min(400px, max(130px, var(--lside-avail))) + var(--side-strip, 40px)); }
 }

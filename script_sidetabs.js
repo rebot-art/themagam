@@ -32,6 +32,11 @@
      본방에 켤 때는 LEFT_MAIN 을 true 로 (그러면 오른쪽 탭에서 공지가 왼쪽으로 이사합니다). */
   const LEFT_MAIN = true;
   window.leftSide = () => window.SOLO === true || LEFT_MAIN;
+  /* 📁 자료실을 왼쪽 사이드 바(공지 아래)로, ⚙️ 비밀방을 오른쪽 옆 탭(데드라인 아래)으로 — 2026-12-02 콩.
+     ★ 둘 다 **혼자 방(?solo=1)에서 먼저** 시험합니다. 본방에 켤 때는 아래 두 값을 true 로. */
+  const FILES_LEFT_MAIN = false, SROOM_SIDE_MAIN = false;
+  window.filesLeft = () => window.leftSide() && (window.SOLO === true || FILES_LEFT_MAIN);
+  window.sroomSide = () => window.SOLO === true || SROOM_SIDE_MAIN;
   const SIDE_MAIN_ON = true;   // [2026-10-09 콩] 혼자 방 시험을 마치고 본방에도 켰습니다
   if (!window.SOLO && !SIDE_MAIN_ON) return;
 
@@ -66,8 +71,11 @@
     { id: "activity", label: "🧵 타임라인", open: "openActivity", close: "closeActivity", act: true, bottom: true },
     /* [2026-10-12 콩] ⏰ 데드라인 — 맨 아래(bottom → CSS margin-top:auto), 워크로그와 가까워 눈에 띄게(2026-11-09).
        알맹이는 script_deadline.js 가 칸 안에 직접 그립니다. 점(새 글 표시)은 없어요. */
-    { id: "deadline", label: "⏰ 데드라인", open: "openDeadline", close: "closeDeadline", renewal: true, soon: "⏰◻︎◻︎◻︎◻︎", bottom: true }
-  ].filter(t => !(t.id === "notice" && window.leftSide())).filter(t => !(t.main && window.SOLO)).filter(t => !(t.id === "help" && window.qnaMerged()) && !(t.act && !window.actSide())).map(t => (t.renewal && !window.renewalOpen())
+    { id: "deadline", label: "⏰ 데드라인", open: "openDeadline", close: "closeDeadline", renewal: true, soon: "⏰◻︎◻︎◻︎◻︎", bottom: true },
+    /* [2026-12-02 콩] ⚙️ 비밀방 — 데드라인 바로 아래. 이름표는 톱니 하나뿐이고, 명단 밖 사람이 눌러도 **아무 일도 안 일어납니다**
+       (gate → script_sroom.js 의 imInSroom). 알맹이(#dock-body-sroom)를 통째로 옮겨 오므로 글칸·듣기·따로 창이 그대로 돕니다. */
+    { id: "sroom", label: "⚙️", open: "openSroom", close: "closeSroom", gate: "imInSroom", bottom: true }
+  ].filter(t => !(t.id === "notice" && window.leftSide())).filter(t => !(t.id === "files" && window.filesLeft())).filter(t => !(t.id === "sroom" && !window.sroomSide())).filter(t => !(t.main && window.SOLO)).filter(t => !(t.id === "help" && window.qnaMerged()) && !(t.act && !window.actSide())).map(t => (t.renewal && !window.renewalOpen())
     ? { id: t.id, label: t.soon, soonTab: true, bottom: t.bottom }   // 🎁 오픈 전 맛보기 — 이름은 아직 비밀, 열면 "준비 중" 안내만
     : t);
   const el = (id) => document.getElementById(id);
@@ -107,10 +115,17 @@
     document.body.appendChild(box);
     box.addEventListener("click", (e) => {
       const t = e.target.closest("[data-side]");
-      if (t) { const id = t.dataset.side; if (_cur === id) 닫기(); else 열기(id); return; }
+      if (t) {
+        const id = t.dataset.side;
+        /* 문지기 — 조건이 안 맞는 탭(명단 밖 ⚙️)은 눌러도 판도 문구도 없이 가만히 있습니다 */
+        { const g = TABS.find(x => x.id === id)?.gate; if (g && !window[g]?.()) return; }
+        if (_cur === id) 닫기(); else 열기(id);
+        return;
+      }
       if (e.target.closest("#side-pane-x")) 닫기();
     });
     root.classList.add("sidetabs-on");
+    if (TABS.some(t => t.id === "sroom")) root.classList.add("sroom-side");   // 아래 알약 줄의 ⚙️ 은 이 탭으로 이사 — 알약을 감춥니다
     /* Member 명단이 열리면 이쪽을 닫습니다 (한 번에 하나) */
     document.addEventListener("click", (e) => {
       if (e.target.closest("#member-tab")) setTimeout(() => {
@@ -127,7 +142,7 @@
     });
     let 기억 = "";
     try { 기억 = window.AppStore?.getItem(OPEN_KEY) || ""; } catch (e) {}
-    if (기억 && TABS.some(t => t.id === 기억) && !root.classList.contains("member-open")) setTimeout(() => 열기(기억, true), 300);
+    if (기억 && TABS.some(t => t.id === 기억) && !root.classList.contains("member-open")) setTimeout(() => 열기(기억, true), 300);   // (열기 안에서 문지기를 한 번 더 봅니다)
     return true;
   }
 
@@ -160,15 +175,32 @@
     setTimeout(() => { try { window.relayoutCards?.(); } catch (e) {} }, 800);   // 무거운 방에서 폭이 늦게 자리 잡을 때를 위한 한 번 더 (2026-10-14)
   }
 
+  /* ⚙️ 칸 머리말의 ↗ (따로 창으로) — 비밀방 탭이 열려 있을 때만 */
+  function popBtn(on) {
+    const head = el("side-pane")?.querySelector(".side-pane-head");
+    if (!head) return;
+    const old = head.querySelector(".dock-pop");
+    if (!on) { old?.remove(); return; }
+    if (old || !window.srpopToggle) return;
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "dock-pop"; b.setAttribute("aria-label", "따로 창으로"); b.title = "따로 창으로"; b.textContent = "↗";
+    b.addEventListener("click", (e) => { e.stopPropagation(); window.srpopToggle?.(); });
+    head.insertBefore(b, head.querySelector(".dock-x"));
+  }
+
   function 열기(id, 처음) {
     const t = TABS.find(x => x.id === id);
     if (!t || !el("side-tabs")) return;
+    if (t.gate && !window[t.gate]?.()) return;
     if (_cur && _cur !== id) 닫기(true);
+    /* ⚙️ 따로 창으로 떠 있으면 먼저 되돌립니다 (알맹이가 그쪽 창에 가 있어서) */
+    if (id === "sroom" && window.srpopOpen?.()) { try { window.srpopClose?.(); } catch (e) {} }
     /* Member 명단이 열려 있으면 먼저 닫습니다 */
     if (root.classList.contains("member-open")) el("member-tab")?.click();
     _cur = id;
     root.classList.add("side-open");
     el("side-pane-title").textContent = t.label;
+    popBtn(id === "sroom");
     if (id === "notice") {
       root.classList.add("side-notice");
       _nOpen?.();
@@ -213,6 +245,7 @@
       if (body && 집) 집.appendChild(body);
     }
     el("side-tab-" + id)?.setAttribute("aria-expanded", "false");
+    popBtn(false);
     if (바꾸는중) return;
     root.classList.remove("side-open");
     try { window.AppStore?.setItem(OPEN_KEY, ""); } catch (e) {}
@@ -222,13 +255,14 @@
   /* 📁 자료실 — 창의 ✕·바깥 클릭이 closeFiles() 를 직접 부르면 칸만 비고 탭은 열린 채 남습니다.
      closeFiles 를 감싸서, 자료실 탭이 열려 있을 때 불리면 이쪽도 같이 닫습니다. */
   (function 자료실가로채기(n) {
+    if (!TABS.some(x => x.id === "files")) return;      // 자료실이 왼쪽 사이드 바로 갔으면 왼쪽 블록이 맡습니다
     if (typeof window.closeFiles !== "function") { if (n < 40) setTimeout(() => 자료실가로채기(n + 1), 250); return; }
     const orig = window.closeFiles;
     if (orig.__sideHooked) return;
     const wrapped = function () { const r = orig.apply(this, arguments); if (_cur === "files") 닫기(); return r; };
     wrapped.__sideHooked = true;
     window.closeFiles = wrapped;
-    TABS.find(x => x.id === "files").close = "__sideCloseFilesOrig";
+    const ft = TABS.find(x => x.id === "files"); if (ft) ft.close = "__sideCloseFilesOrig";
     window.__sideCloseFilesOrig = orig;
   })(0);
 
@@ -241,6 +275,7 @@
   }, 1000);
   void 기다림;
 
+  window.sideTabCur = () => _cur;
   window.sideTabOpen = 열기;
   window.sideTabClose = () => 닫기();
 })();
@@ -269,6 +304,8 @@
   const W_MEM = 250, W_NOTICE = 400;
   const TABS = [
     { id: "notice",  label: "📢 공지" },
+    /* [2026-12-02 콩] 📁 자료실 — 공지 바로 아래, 멤버스 위 (공지 / 자료실 / 멤버스). 혼자 방 먼저. */
+    ...(window.filesLeft?.() ? [{ id: "files", label: "📁 자료실" }] : []),
     { id: "members", label: "🙋 Members" }
   ];
   let _cur = "";
@@ -458,6 +495,11 @@
     if (id === "notice") {
       root.classList.add("lside-notice");
       _nOpen?.();
+    } else if (id === "files") {
+      /* 가운데 창(#files-modal)을 CSS 로 왼쪽 칸 자리에 앉힙니다 (공지와 같은 방식) */
+      root.classList.add("lside-files");
+      window.openFiles?.();
+      window.dockSeen?.("files");
     } else {
       root.classList.add("left-members");
       _lastKey = "";
@@ -477,6 +519,10 @@
     if (id === "notice") {
       _nClose?.();
       root.classList.remove("lside-notice");
+    } else if (id === "files") {
+      (window.__leftCloseFilesOrig || window.closeFiles)?.();
+      root.classList.remove("lside-files");
+      window.dockSeen?.("files");
     } else {
       root.classList.remove("left-members");
       el("left-pane-body").innerHTML = ""; _lastKey = "";
@@ -491,6 +537,19 @@
 
   /* Esc — 공지 쪽 손가락은 창만 감추고 가서, 이쪽 칸도 같이 닫아 줍니다 */
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && _cur === "notice") setTimeout(() => { if (_cur === "notice") close(); }, 0); });
+
+  /* 📁 자료실 — 창의 ✕·바깥 클릭이 closeFiles() 를 직접 부르면 칸만 비고 탭은 열린 채 남습니다 (오른쪽 탭 때와 같은 이유).
+     closeFiles 를 감싸서, 왼쪽 자료실 탭이 열려 있을 때 불리면 이쪽도 같이 닫습니다. */
+  (function 자료실가로채기(n) {
+    if (!TABS.some(x => x.id === "files")) return;
+    if (typeof window.closeFiles !== "function") { if (n < 40) setTimeout(() => 자료실가로채기(n + 1), 250); return; }
+    const orig = window.closeFiles;
+    if (orig.__sideHooked) return;
+    const wrapped = function () { const r = orig.apply(this, arguments); if (_cur === "files") close(); return r; };
+    wrapped.__sideHooked = true;
+    window.closeFiles = wrapped;
+    window.__leftCloseFilesOrig = orig;
+  })(0);
 
   /* 화면 공유를 켜고 끄면 "남길 사람"이 달라지니 카드를 다시 그립니다 (값 하나 비교 — 서버 읽기 없음) */
   let _sh = "";

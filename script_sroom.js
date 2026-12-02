@@ -560,6 +560,10 @@
         };
       }
       await window.db.ref("sroom").push().set(글);
+      /* 🔴 "마지막 글 시각" 한 줄 — 명단에 든 사람의 새 글 점이 이 숫자 하나만 듣습니다 (옆 탭 방에서만) */
+      if (window.sroomSide?.()) {
+        try { Promise.resolve(window.db.ref("sroomAt").set({ t: firebase.database.ServerValue.TIMESTAMP, u: sroomMe() })).catch(() => {}); } catch (e) {}
+      }
       sroom답글끄기();
     } catch (e) {
       if (칸) 칸.value = raw;             // 못 보냈으면 쓰던 글을 그대로 돌려줍니다 (변환 전 글로)
@@ -669,6 +673,7 @@
 
   /** 알약 판이 열릴 때 부릅니다 */
   async function openSroom() {
+    _srOpen = true; sr점갱신();
     sroom묶기();
     sroom그리기();
     _sroomOk = await sroom들었나();
@@ -680,5 +685,69 @@
     setTimeout(() => el("sroom-in")?.focus(), 60);
   }
   window.openSroom = openSroom;
-  window.closeSroom = sroom그만듣기;
+  function sroom닫기() { _srOpen = false; sr점갱신(); return sroom그만듣기(); }
+  window.closeSroom = sroom닫기;
+
+  /* =====================================================================
+     🔴 새 글 점 · 문지기 (2026-12-02 — 콩) — ⚙️ 가 오른쪽 옆 탭으로 이사한 방에서만 (window.sroomSide)
+     ---------------------------------------------------------------------
+     [점] 글을 보낼 때 sroomAt = { t: 서버시각, u: 보낸 닉 } 한 줄을 같이 적습니다.
+          명단(sallow)에 든 사람은 **이 숫자 하나만** 늘 듣고(대화는 판을 열 때만 받습니다),
+          내가 안 읽은 남의 글이 오늘 있으면 탭에 점을 켭니다. 개수는 세지 않아요 (콩).
+          규칙이 sroomAt 읽기를 명단·방장에게만 열어 두어서, 명단 밖은 점도 못 봅니다.
+     [문지기] imInSroom() — 탭을 눌렀을 때 판이 열릴지. 명단 밖은 **눌러도 아무 일도 없습니다**
+          (화공방 알약과 같은 결). 명단은 접속할 때 한 번 읽고, 안 맞으면 눌렀을 때 조용히 다시 확인(20초에 한 번).
+     ===================================================================== */
+  const SR_SEEN_KEY = "sroomSeenT";
+  let _srMember = false, _srMemAt = 0, _srAtRef = null, _srAt = null, _srOpen = false;
+  const srSeen = () => Number(window.AppStore?.getItem(SR_SEEN_KEY)) || 0;
+  function srSeenSet(t) { try { window.AppStore?.setItem(SR_SEEN_KEY, String(t)); } catch (e) {} }
+
+  function sr점갱신() {
+    const a = _srAt;
+    if (!_srMember || !a) { window.dockDot?.("sroom", false); return; }
+    if (_srOpen) { if (a.t > srSeen()) srSeenSet(a.t); window.dockDot?.("sroom", false); return; }
+    const 오늘 = new Date(); 오늘.setHours(0, 0, 0, 0);       // 어제 글은 자정에 쓸리니 점도 오늘 것만
+    window.dockDot?.("sroom", a.t >= 오늘.getTime() && a.t > srSeen() && a.u !== sroomMe());
+  }
+
+  function sr점듣기() {
+    try { _srAtRef?.off(); } catch (e) {}
+    _srAtRef = null; _srAt = null;
+    if (!_srMember || !window.sroomSide?.() || !window.db) { window.dockDot?.("sroom", false); return; }
+    _srAtRef = window.db.ref("sroomAt");
+    _srAtRef.on("value", (snap) => {
+      const v = snap.val();
+      _srAt = v && typeof v === "object" ? { t: Number(v.t) || 0, u: String(v.u || "") } : null;
+      sr점갱신();
+    }, () => {});
+  }
+
+  async function sr멤버확인() {
+    if (!window.sroomSide?.()) return;
+    _srMemAt = Date.now();
+    const uid = sroomUid();
+    if (!uid || !window.db) return;
+    let ok = false;
+    try {
+      ok = !!window.isRoomOwner?.() || (await window.db.ref("sallow/" + uid).once("value")).exists();
+    } catch (e) { ok = false; }
+    if (ok !== _srMember) { _srMember = ok; sr점듣기(); }
+  }
+
+  window.imInSroom = () => {
+    if (!_srMember && Date.now() - _srMemAt > 20000) sr멤버확인();
+    return _srMember;
+  };
+
+  /* 접속 직후 한 번 — 로그인·옆 탭 준비를 기다렸다가 */
+  const _srBoot = setInterval(() => {
+    if (!window.sroomSide) return;
+    clearInterval(_srBoot);
+    if (window.sroomSide()) {
+      const 기다림 = setInterval(() => {
+        if (window.db && sroomUid()) { clearInterval(기다림); sr멤버확인(); }
+      }, 1500);
+    }
+  }, 500);
 })();

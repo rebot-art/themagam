@@ -170,6 +170,17 @@
        (2026-11-18 콩 — 되돌리기는 따로 창에도 있고, 알약을 누르면 되돌아와요) */
     const panel = document.getElementById("dock-panel-sroom");
     if (panel) panel.classList.add("is-popped");
+    /* ⚙️ 오른쪽 옆 탭에서 띄웠으면 그 칸이 비니, 안내 한 줄을 남깁니다 (2026-12-02) */
+    if (window.sideTabCur?.() === "sroom") {
+      const sb = document.getElementById("side-pane-body");
+      if (sb && !sb.querySelector(".dock-popped-note")) {
+        const n = document.createElement("div");
+        n.className = "dock-popped-note";
+        n.innerHTML = `따로 창에서 보는 중이에요 <button type="button" data-srpop-back="1">되돌리기</button>`;
+        n.querySelector("button").addEventListener("click", () => close());
+        sb.appendChild(n);
+      }
+    }
     const pill = document.getElementById("dock-pill-sroom");
     if (pill) {
       pill.classList.add("is-popped");
@@ -221,7 +232,9 @@
       const panel = document.getElementById("dock-panel-sroom");
       const 스크롤 = 스크롤기억(body);
       if (body && panel) panel.insertBefore(body, panel.querySelector(".dock-popped-note"));
+      if (body && window.sideTabCur?.() === "sroom") document.getElementById("side-pane-body")?.appendChild(body);   // ⚙️ 옆 탭이 열려 있으면 그 칸으로
       스크롤되살리기(body, 스크롤);
+      document.getElementById("side-pane-body")?.querySelector(".dock-popped-note")?.remove();
       panel?.querySelector(".dock-popped-note")?.remove();
       panel?.classList.remove("is-popped");
       const pill = document.getElementById("dock-pill-sroom");
