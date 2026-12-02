@@ -564,10 +564,23 @@
     return 줄.concat(나옴).sort((a, b) => a.time - b.time);
   }
 
+
+  /* ⬇️ 판을 열면 **가장 최신 대화**가 보이게 (2026-12-02 콩 — 탭을 열고 닫으면 맨 위로 올라가 버렸어요).
+     닫혀 있던 판은 스크롤이 0 으로 돌아가고, 열자마자 그리면 높이가 아직 안 잡혀 있어서
+     "바닥 근처였나" 판정이 빗나갑니다. 열 때 잠깐(1.5초) **바닥에 붙여 두고**, 그 사이 그려지는 줄도 바닥을 따라갑니다.
+     (그림이 늦게 불러와져 키가 늘어나는 경우까지 덮으려고 몇 번 더 내립니다.) */
+  let _proomPin = 0;
+  function proom바닥으로() {
+    _proomPin = Date.now() + 1500;
+    const 내리기 = () => { const c = el("proom-log"); if (c) c.scrollTop = c.scrollHeight; };
+    내리기();
+    [60, 250, 700].forEach(ms => setTimeout(내리기, ms));
+  }
+
   function proom줄그리기() {
     const 목록 = el("proom-log");
     if (!목록) return;
-    const 바닥 = 목록.scrollHeight - 목록.scrollTop - 목록.clientHeight < 60;
+    const 바닥 = 목록.scrollHeight - 목록.scrollTop - 목록.clientHeight < 60 || Date.now() < _proomPin;
     const 전 = 목록.scrollTop;
     목록.innerHTML = proom엮기().map(proom줄HTML).join("")
       || `<p class="pr-empty">아직 아무 말도 없어요.<br>쉴 때 떠들어 보세요.</p>`;
@@ -769,6 +782,7 @@
       _proom옛단계 = null;           // 열자마자 소리가 나지 않게
     }
     proom그리기();
+    proom바닥으로();
     proom듣기();
     /* ★ 시계는 여기서 돕니다. **나가야** 멈춰요 — 내려둔 동안에도
        단계 전환(소리·토마토)을 알아채야 하니까요. */

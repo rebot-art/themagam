@@ -366,12 +366,25 @@
   }
 
   /** 대화 줄만 갈아 끼웁니다 — 글칸은 손대지 않아요 (커서·조합 지킴) */
+
+  /* ⬇️ 판을 열면 **가장 최신 대화**가 보이게 (2026-12-02 콩 — 탭을 열고 닫으면 맨 위로 올라가 버렸어요).
+     닫혀 있던 판은 스크롤이 0 으로 돌아가고, 열자마자 그리면 높이가 아직 안 잡혀 있어서
+     "바닥 근처였나" 판정이 빗나갑니다. 열 때 잠깐(1.5초) **바닥에 붙여 두고**, 그 사이 그려지는 줄도 바닥을 따라갑니다.
+     (그림이 늦게 불러와져 키가 늘어나는 경우까지 덮으려고 몇 번 더 내립니다.) */
+  let _sroomPin = 0;
+  function sroom바닥으로() {
+    _sroomPin = Date.now() + 1500;
+    const 내리기 = () => { const c = el("dock-body-sroom")?.querySelector(".sr-log"); if (c) c.scrollTop = c.scrollHeight; };
+    내리기();
+    [60, 250, 700].forEach(ms => setTimeout(내리기, ms));
+  }
+
   function sroom줄그리기() {
     const 목록칸 = el("dock-body-sroom")?.querySelector(".sr-log");
     if (!목록칸) return;
     /* 바닥 언저리를 보고 있었으면 새 줄을 따라 내려갑니다. 위를 읽는
        중이었으면 그 자리를 지켜요 — 남의 글에 끌려다니지 않게. */
-    const 바닥 = 목록칸.scrollHeight - 목록칸.scrollTop - 목록칸.clientHeight < 60;
+    const 바닥 = 목록칸.scrollHeight - 목록칸.scrollTop - 목록칸.clientHeight < 60 || Date.now() < _sroomPin;
     const 전 = 목록칸.scrollTop;
     목록칸.innerHTML = _sroomRows.map((r, i) => sroom줄HTML(r, _sroomRows[i - 1])).join("")
       || `<p class="sr-empty">아직 아무 말도 없어요.</p>`;
@@ -674,6 +687,7 @@
   /** 알약 판이 열릴 때 부릅니다 */
   async function openSroom() {
     _srOpen = true; sr점갱신();
+    sroom바닥으로();
     sroom묶기();
     sroom그리기();
     _sroomOk = await sroom들었나();
@@ -682,6 +696,7 @@
     if (window.isRoomOwner?.()) await sroom명단읽기();
     sroom듣기();
     sroom그리기();
+    sroom바닥으로();
     setTimeout(() => el("sroom-in")?.focus(), 60);
   }
   window.openSroom = openSroom;
