@@ -46,9 +46,9 @@
     /* 🆕 [2026-12-06 콩] 상태표 개편 — 저장 이름(id)은 그대로, 보이는 이름만 바뀝니다.
          writing = 🔥빡집중 · focus = 📱딴짓 · multi = 💡설렁설렁 · rest = 휴식 · away = 자리비움
          ready(⌨️착석)만 새 id 입니다 — 접속하면 늘 이 상태로 시작해요. */
-    { id: "ready",   label: "착석",   color: "#8E7CC3" },
+    { id: "ready",   label: "착석",   color: "#5B7BB8" },
     { id: "writing", label: "빡집중",        color: "#C0392B" },
-    { id: "focus",   label: "딴짓",          color: "#5B7BB8" },
+    { id: "focus",   label: "딴짓",          color: "#8E7CC3" },
     { id: "multi",   label: "설렁설렁",      color: "#D9A441" },
     { id: "rest",    label: "휴식",          color: "#2E8B6B" },
     { id: "away",    label: "자리비움",      color: "#8A8F98" }

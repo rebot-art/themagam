@@ -6236,7 +6236,7 @@ html[data-theme-style="ink"] .card-state{ font-family: var(--font); }
 }
 .card-state.status-focus,
 :root[data-is-dark="true"] .card-state.status-focus{
-  background: #5B7BB8; border-color: #5B7BB8; color: #F2F6FF;
+  background: #8E7CC3; border-color: #8E7CC3; color: #FAF7FF;
 }
 .card-state.status-rest,
 :root[data-is-dark="true"] .card-state.status-rest{
@@ -6249,7 +6249,7 @@ html[data-theme-style="ink"] .card-state{ font-family: var(--font); }
 
 /* 상태 고르기 판의 항목도 같은 단색 규칙을 씁니다 */
 .status-pop-item.status-writing{ background:#E85D4A; color:#FFF4EC; }
-.status-pop-item.status-focus  { background:#5B7BB8; color:#F2F6FF; }
+.status-pop-item.status-focus  { background:#8E7CC3; color:#FAF7FF; }
 .status-pop-item.status-rest   { background:#3FA974; color:#F0FFF7; }
 .status-pop-item.status-away   { background:#8A8F98; color:#F4F5F7; }
 .status-pop-item.status-multi  { background:#EFC24A; color:#4A3106; }
@@ -12581,7 +12581,7 @@ html[data-lite] .user-card.lite-card{
 }
 .lite-card .lite-st.is-clickable, .lite-card .lite-gl[data-record-of]{ cursor: pointer; }
 .lite-card .lite-st.status-writing{ color: #C2552A; }
-.lite-card .lite-st.status-focus  { color: #3A6FB0; }
+.lite-card .lite-st.status-focus  { color: #7A66B8; }
 .lite-card .lite-st.status-multi  { color: #7A55B0; }
 .lite-card .lite-st.status-rest   { color: #3F8F63; }
 .lite-card .lite-st.status-away   { color: var(--muted); }
@@ -12657,7 +12657,7 @@ html[data-lite] .share-card .share-foot{
 }
 .status-pop.is-lite .status-pop-item.on::before{ background: currentColor; }
 .status-pop.is-lite .status-writing{ color: #C2552A !important; }
-.status-pop.is-lite .status-focus  { color: #3A6FB0 !important; }
+.status-pop.is-lite .status-focus  { color: #7A66B8 !important; }
 .status-pop.is-lite .status-multi  { color: #7A55B0 !important; }
 .status-pop.is-lite .status-rest   { color: #3F8F63 !important; }
 .status-pop.is-lite .status-away   { color: var(--muted) !important; }
@@ -13487,12 +13487,12 @@ html.lefttabs-on #dock-pill-notice{ display: none !important; }
 /* =====================================================================
    ⌨️ 착석 (status-ready) — 2026-12-06 콩 상태표 개편
    접속하면 늘 이 상태로 시작합니다. 불투명 단색 — 테마·다크와 무관하게 늘 같게
-   (카드 · 고르기 판 · 가볍게 보기 글자색). 색은 빡집중(빨강)·딴짓(파랑)·설렁설렁(노랑)과 겹치지 않는 연보라.
+   (카드 · 고르기 판 · 가볍게 보기 글자색). 색은 파랑(2026-12-06 콩: 착석=파랑·딴짓=보라로 맞바꿈).
    ===================================================================== */
 .card-state.status-ready,
 :root[data-is-dark="true"] .card-state.status-ready{
-  background: #8E7CC3; border-color: #8E7CC3; color: #FAF7FF;
+  background: #5B7BB8; border-color: #5B7BB8; color: #F2F6FF;
 }
-.status-pop-item.status-ready{ background:#8E7CC3; color:#FAF7FF; }
-.lite-card .lite-st.status-ready{ color: #7A66B8; }
-.status-pop.is-lite .status-ready{ color: #7A66B8 !important; }
+.status-pop-item.status-ready{ background:#5B7BB8; color:#F2F6FF; }
+.lite-card .lite-st.status-ready{ color: #3A6FB0; }
+.status-pop.is-lite .status-ready{ color: #3A6FB0 !important; }
