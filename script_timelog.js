@@ -101,7 +101,7 @@
      지난 기록이 줄어들지 않게요. 새 파일을 올린 날로 맞추려면 아래 날짜만 고치세요.
      ★ 같은 값이 script_admin.js · m.html 에도 있습니다(체크가 셋이 같은지 지킵니다). */
   const STATUS_RULE_FROM = "2026-12-07";
-  const WORK_WEIGHT_OLD = { writing: 1, focus: 1, multi: 1, repair: 0.3 };
+  const WORK_WEIGHT_OLD = { ready: 0.9, writing: 1, focus: 1, multi: 1, repair: 0.3 };   /* ready(착석)는 새로 생긴 상태라 옛 날짜에 섞여도 90% — 12/07 전에 올려 써도 적립됩니다 */
   const WORK_WEIGHT = { ready: 0.9, writing: 1, focus: 0.7, multi: 0.8, repair: 0.3 };
 
   /** 그날(YYYY-MM-DD)에 이 상태가 작업 시간에 들어가는 무게 — 날짜를 모르면 오늘 기준(새 규칙) */

@@ -332,7 +332,7 @@
   /* 🆕 [2026-12-06 콩] 상태표 개편 — script_timelog.js 의 STATUS_RULE_FROM·두 표와 **같아야** 합니다(체크가 견줍니다).
      STATUS_RULE_FROM 이전 날짜는 옛 무게로 셉니다 — 지난 기록이 줄어들지 않게요. */
   const STATUS_RULE_FROM = "2026-12-07";
-  const WORK_WEIGHT_OLD = { writing: 1, focus: 1, multi: 1, repair: 0.3 };
+  const WORK_WEIGHT_OLD = { ready: 0.9, writing: 1, focus: 1, multi: 1, repair: 0.3 };   /* ready(착석)는 새로 생긴 상태라 옛 날짜에 섞여도 90% — 12/07 전에 올려 써도 적립됩니다 */
   const WORK_WEIGHT = { ready: 0.9, writing: 1, focus: 0.7, multi: 0.8, repair: 0.3 };
   function 작업ms(status, ms, day) {
     const t = (day && String(day) < STATUS_RULE_FROM) ? WORK_WEIGHT_OLD : WORK_WEIGHT;
