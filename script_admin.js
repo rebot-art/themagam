@@ -1576,8 +1576,8 @@
         한 사람당 하루 <b class="warm">${시간글(인당)}</b>
       </p>
       <p class="adm-word-sum" style="opacity:.72; font-size:11.5px;">
-        ※ 여기는 <b>자리에 있었던 시간</b> 전부예요 — 상태를 안 가립니다(☕BREAK·💤AWAY도 들어감).
-        카드의 ⏱ 이나 ✨성실 멤버가 세는 <b>작업 시간</b>(WRITE 전액 + JOB·multiT 70%)과는 다른 값이에요.
+        ※ 여기는 <b>자리에 있었던 시간</b> 전부예요 — 상태를 안 가립니다(☕휴식·💤자리비움도 들어감).
+        카드의 ⏱ 이나 ✨성실 멤버가 세는 <b>작업 시간</b>(🔥빡집중 100% · ⌨️착석 90% · 💡설렁설렁 80% · 📱딴짓 70%)과는 다른 값이에요.
       </p>
       <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${ymKey} 방 전체 작업 시간과 한 사람당 평균">
         ${주말}${눈금}
@@ -1871,7 +1871,7 @@
     "다작":   { e: "✍️", t: "다작 — 글자수 달성",    c: "그달 글자수가 '의무 출석일 × 하루 기준(기본 2000자)' 이상" },
     "뽀모왕": { e: "🍅", t: "뽀모왕 — 뽀모 완주 달성",     c: "그달 뽀모 완주가 '의무 출석일 × 하루 기준(기본 6개)' 이상" },
     "완결러": { e: "📚", t: "완결러 — 회차 마침 달성",      c: "그달 Work Log 회차 '마침'을 1번이라도 함" },
-    "인사왕": { e: "🙋‍♂️", t: "인사왕 — 대화 상위",       c: "그달 채팅 보낸 줄 수(하루 100줄까지) 상위 20명" },
+    "인사왕": { e: "🙋‍♂️", t: "인사왕 — 인사한 날 상위",       c: "그달 하루 채팅 7번 이상 보낸 날이 많은 순 상위 20명" },
     "올빼미": { e: "🦉", t: "올빼미 — 밤 23~03시 상위",  c: "밤 23~03시에 쌓은 작업 시간 상위 20명" },
     "아침형": { e: "🌅", t: "아침형 — 아침 05~09시 상위", c: "아침 05~09시에 쌓은 작업 시간 상위 20명" },
     "새싹":   { e: "🌱", t: "새싹 — 첫 달에 출석 기준 달성", c: "들어온 첫 달에 출석 기준을 채우면 (한 번만)" }
@@ -1962,6 +1962,7 @@
      미리보기(몇 명 받는지)를 보며 정합니다. 안 정해 두면 아래 기본값.
      ===================================================================== */
   const 배지기본 = { 장인: 2, 다작: 2000, 뽀모왕: 6, 완결러: 1, 올빼미: 20, 아침형: 20, 인사왕: 20 };
+  const HI_DAY_MIN = 7;     // 🙋‍♂️ 인사왕 — 하루 채팅 이만큼 이상 보낸 날만 "인사한 날"로 셉니다 (2026-12-06 콩)
   const HI_DAY_CAP = 100;   // 🙋‍♂️ 인사왕·명예 멤버 인사 점수 — 하루 채팅 줄은 100줄까지만 (도배 방지)
   let _배지규칙 = null;
   const _배지원값 = {};   // { 달: 센 값들 } — 미리보기가 서버 없이 다시 셉니다
@@ -2047,9 +2048,9 @@
       /* ⏱ 장인 · 🦉🌅 — 구간을 15분씩 잘라 시각을 봅니다(자정을 걸쳐도 됨) */
       nicks.forEach(n => {
         let w = 0, nt = 0, mo = 0;
-        Object.values(segsByNick[n] || {}).forEach(list => list.forEach(sg => {
+        Object.entries(segsByNick[n] || {}).forEach(([dk, list]) => list.forEach(sg => {
           const ms = sg.b - sg.a;
-          w += 작업ms(sg.s, ms);     // Write 전액 · Job/multiT 는 방의 공용 셈(작업ms) 그대로
+          w += 작업ms(sg.s, ms, dk);     // 상태별 무게는 방의 공용 셈(작업ms) 그대로 — 날짜별 규칙
           for (let t = sg.a; t < sg.b; t += 900000) {
             const h = new Date(t).getHours();
             const step = Math.min(900000, sg.b - t);
@@ -2075,13 +2076,20 @@
           pomo[n] = c;
         } catch (e) { pomo[n] = 0; }
       }));
-      /* 🙋‍♂️ 인사왕 — users/{닉}/useLog/{날}.c (채팅 보낸 줄) 를 하루 100줄까지만 쳐서 그달 합계 */
+      /* 🙋‍♂️ 인사왕 — users/{닉}/useLog/{날}.c (채팅 보낸 줄).
+         ★ [2026-12-06 콩] 기준 변경: 하루 7줄(HI_DAY_MIN) 이상 보낸 **날의 수**가 많은 순으로 상위 N명.
+           (예전: 하루 100줄까지 친 한 달 합계 순위.) 동점이면 줄 수 합계(하루 100줄까지)가 많은 쪽이 앞 —
+           날수는 정수, 줄 합계는 소수점 아래로 넣어 한 숫자로 비교합니다. */
       if (isOwner) await Promise.all(nicks.map(async n => {   // useLog 는 본인·방장만 읽힘
         try {
           const v = (await db.ref(`users/${n}/useLog`).orderByKey().startAt(`${ymKey}-01`).endAt(`${ymKey}-31`).once("value")).val() || {};
-          let c = 0;
-          Object.values(v).forEach(o => { c += Math.min(HI_DAY_CAP, Math.max(0, Number(o && o.c || 0))); });
-          hi[n] = c;
+          let 날수 = 0, 줄합 = 0;
+          Object.values(v).forEach(o => {
+            const 줄 = Math.max(0, Number(o && o.c || 0));
+            if (줄 >= HI_DAY_MIN) 날수++;
+            줄합 += Math.min(HI_DAY_CAP, 줄);
+          });
+          hi[n] = 날수 > 0 ? 날수 + Math.min(줄합, 99999) / 1e6 : 0;
         } catch (e) { hi[n] = 0; }
       }));
       /* 📚 완결러 — worklog/{닉}/ep 에서 done && doneDay 가 그 달.
@@ -2933,8 +2941,8 @@
        (메모리 절약 모드) 그 순간부터 비어요 — 접속유지 가이드가 막는
        것이 바로 이것입니다.
      ===================================================================== */
-  const SEG_LABEL = { writing: "🔥 Write", focus: "💻 Job", multi: "📓 multiT",
-                      rest: "☕ Break", away: "💤 Away" };
+  const SEG_LABEL = { ready: "⌨️ 착석", writing: "🔥 빡집중", focus: "📱 딴짓", multi: "💡 설렁설렁",
+                      rest: "☕ 휴식", away: "💤 자리비움" };
 
   /* ★★ [2026-08-28] 한 칸에 손가락 둘 — 단일 클릭은 돋보기, 더블은 휴가.
      ---------------------------------------------------------------------
@@ -3375,9 +3383,9 @@
     .empty{ padding: 20px 4px; color: #6B5F52; font-size: 13.5px; }
   `;
 
-  const ST_LABEL = { idle:"☕BREAK☕", writing:"🔥WRITE🔥", focus:"💻JOB💻",
-                     multi:"💻multiT📓", rest:"☕BREAK☕", away:"💤AWAY💤" };
-  const ST_CLASS = { writing:"writing", focus:"focus", multi:"multi", rest:"rest", away:"away" };
+  const ST_LABEL = { idle:"☕휴식☕", ready:"⌨️착석⌨️", writing:"🔥빡집중🔥", focus:"📱딴짓📱",
+                     multi:"💡설렁설렁💡", rest:"☕휴식☕", away:"💤자리비움💤" };
+  const ST_CLASS = { ready:"ready", writing:"writing", focus:"focus", multi:"multi", rest:"rest", away:"away" };
 
   /* 닉네임으로 눈사람 배경색을 만듭니다 (작업방 script_profile.js 와 같은 방식) */
   function snowBg(nick) {
@@ -3407,9 +3415,14 @@
      ★ 대신 checks.js 가 **두 표를 직접 견줘서** 다르면 실패합니다.
        한쪽만 고치면 방에서 본 숫자와 관리자 돋보기가 조용히 어긋나요.
      ===================================================================== */
-  const WORK_WEIGHT = { writing: 1, focus: 1, multi: 1, repair: 0.3 };
-  function 작업ms(status, ms) {
-    const w = WORK_WEIGHT[status] || 0;
+  /* 🆕 [2026-12-06 콩] 상태표 개편 — script_timelog.js 의 STATUS_RULE_FROM·두 표와 **같아야** 합니다(체크가 견줍니다).
+     STATUS_RULE_FROM 이전 날짜는 옛 무게로 셉니다 — 지난 기록이 줄어들지 않게요. */
+  const STATUS_RULE_FROM = "2026-12-07";
+  const WORK_WEIGHT_OLD = { writing: 1, focus: 1, multi: 1, repair: 0.3 };
+  const WORK_WEIGHT = { ready: 0.9, writing: 1, focus: 0.7, multi: 0.8, repair: 0.3 };
+  function 작업ms(status, ms, day) {
+    const t = (day && String(day) < STATUS_RULE_FROM) ? WORK_WEIGHT_OLD : WORK_WEIGHT;
+    const w = t[status] || 0;
     return w ? Math.round((Number(ms) || 0) * w) : 0;
   }
 
@@ -3643,7 +3656,7 @@
             if (!best[k] || sg.b > best[k].b) best[k] = sg;
           });
           let 하루 = 0;
-          Object.values(best).forEach(sg => { 하루 += 작업ms(sg.s, sg.b - sg.a); });
+          Object.values(best).forEach(sg => { 하루 += 작업ms(sg.s, sg.b - sg.a, d); });
           if (하루 >= HONOR_DAY_CAP) 꽉찬날++;                 // 5시간 이상 한 날 (방장이 눈여겨볼 수 있게 표에 적어요)
           work += Math.min(하루, HONOR_DAY_CAP);               // ★ 하루 5시간까지만 점수로
         });

@@ -2920,26 +2920,20 @@ window.rerenderUserCards = function () {
    따로 손댈 필요가 없습니다.
    ===================================================================== */
 (function () {
+  /* 🆕 [2026-12-06 — 콩] 상태표 개편. 저장값(v)은 그대로, 이름만 바뀝니다.
+       ⌨️착석 90% · 🔥빡집중 100% · 📱딴짓 70% · 💡설렁설렁 80% · 휴식·자리비움 0%
+     (규칙은 script_timelog.js 의 WORK_WEIGHT 한 곳에 — 2026-12-07 부터 적용.)
+     ★ ready 는 새 값입니다. 접속하면 늘 이 상태로 시작해요(script_data.js 의 _startStatus).
+     ★ 🛠️REPAIR 는 방장에게만 보입니다 — 아래 고를수있나() 가 거릅니다. 시간 기록에서는
+       30% 로 쌓입니다(script_timelog.js). */
   const CHOICES = [
-    { v: "writing", label: "🔥WRITE🔥", cls: "status-writing" },   /* 집필 */
-    { v: "focus",   label: "💻JOB💻",   cls: "status-focus"   },   /* 본업·다른 작업 */
-    /* 📓 [2026-08-23 — 콩] 여러 일을 **병행** 중. 작업 시간에 **70%**
-       들어갑니다 — 💻JOB 과 같은 무게예요
-       (규칙은 script_timelog.js 의 WORK_WEIGHT 한 곳에).
-       ★ 전액은 🔥WRITE 뿐입니다. 집필과 그 밖을 가르는 것이 이 방의 뜻이고,
-         JOB 과 multiT 사이에 굳이 등급을 더 두지는 않기로 했습니다.
-       ★ REPAIR 와 달리 STATUSES 에 **정식 등록**했습니다 — 안 그러면
-         normStatus 가 rest 로 접어서 Break 로 쌓입니다. */
-    { v: "multi",   label: "💻multiT📓", cls: "status-multi"  },   /* 병행 — 70% */
-    { v: "rest",    label: "☕BREAK☕",  cls: "status-rest"    },   /* 휴식 */
-    { v: "away",    label: "💤AWAY💤",  cls: "status-away"    },   /* 자리비움 */
-    /* 🛠️ [2026-08-22 — 콩] 방장이 방을 손보는 중. **방장에게만** 보입니다.
-       ★ 여기 있다고 남에게 뜨는 게 아니라, 아래 고를수있나() 가 거릅니다.
-       ★ 시간 기록에는 따로 칸을 안 만들었습니다 — script_timelog.js 의
-         normStatus 가 모르는 값을 rest 로 접어서 **☕Break 로 쌓입니다.**
-         자리에는 있지만 집필은 아니니 그 자리가 맞고, 덕분에 39명의
-         기록 화면이 하나도 안 바뀝니다. */
-    { v: "repair",  label: "🛠️REPAIR🛠️", cls: "status-repair", 방장만: true }
+    { v: "ready",   label: "⌨️착석⌨️", cls: "status-ready"   },   /* 90% */
+    { v: "writing", label: "🔥빡집중🔥",     cls: "status-writing" },   /* 100% */
+    { v: "focus",   label: "📱딴짓📱",       cls: "status-focus"   },   /* 70% */
+    { v: "multi",   label: "💡설렁설렁💡",   cls: "status-multi"   },   /* 80% */
+    { v: "rest",    label: "☕휴식☕",        cls: "status-rest"    },   /* 0% */
+    { v: "away",    label: "💤자리비움💤",   cls: "status-away"    },   /* 0% */
+    { v: "repair",  label: "🛠️REPAIR🛠️",    cls: "status-repair", 방장만: true }
   ];
 
   /* 이 사람이 고를 수 있는 상태만 남깁니다.
@@ -3010,7 +3004,7 @@ window.rerenderUserCards = function () {
        이모지·색 바탕 없이 색 글자만, 지금 고른 것은 앞의 점 하나로.
        카드의 상태 칸과 같은 말투예요 (styles.css .status-pop.is-lite). */
     const 단순 = !!window.isLiteCards?.();
-    const 글자만 = (l) => String(l).replace(/[^A-Za-z]/g, "");
+    const 글자만 = (l) => String(l).replace(/[^A-Za-z가-힣]/g, "");
     const pop = document.createElement("div");
     pop.className = "status-pop" + (단순 ? " is-lite" : "");
     pop.setAttribute("role", "menu");

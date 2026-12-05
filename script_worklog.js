@@ -1278,10 +1278,10 @@
     });
     return out;
   }
-  function workIn(segs, upTo) {
+  function workIn(segs, upTo, day) {
     const W = window.TimeLog?.workMs; if (!W) return 0;
     let n = 0;
-    segs.forEach(x => { const e = Math.min(x.b, upTo); if (e > x.a) n += W(x.s, e - x.a); });
+    segs.forEach(x => { const e = Math.min(x.b, upTo); if (e > x.a) n += W(x.s, e - x.a, day); });
     return n;
   }
 
@@ -1323,7 +1323,7 @@
       .concat(memoOn() ? ((window.wcMemosOf && window.wcMemosOf(day)) || []).map(m => ({ t: m.t, k: "memo", x: m.x })) : [])
       .sort((p, q) => p.t - q.t);
     const mk = marks(segs, b.auto || [], b.chg || []);
-    const workAll = workIn(segs, ds + 24 * HOUR);
+    const workAll = workIn(segs, ds + 24 * HOUR, day);
     const stayAll = segs.reduce((n, x) => n + (x.b - x.a), 0);
     let attN = 0; (b.rows || []).forEach(r => { if (r.k === "att") { const m = /(\d+)번째/.exec(r.x); if (m) attN = +m[1]; } });
 
@@ -1352,7 +1352,7 @@
       const mkH = mk.filter(m => m.t >= hs && m.t < he);
       const isNow = isToday && now >= hs && now < he, future = isToday && hs > now;
       const empty = !inH.length && !evH.length && !mkH.length && !isNow;
-      const cum = workIn(segs, Math.min(he, now > he || !isToday ? he : now));
+      const cum = workIn(segs, Math.min(he, now > he || !isToday ? he : now), day);
       const spans = inH.map(x => {
         const a = Math.max(x.a, hs), e = Math.min(x.b, he);
         return `<i class="tl-seg" title="${esc(stName(x.s))} ${hm(a)}~${hm(e)}" style="left:${((a - hs) / HOUR * 100).toFixed(2)}%;width:${Math.max(0.8, (e - a) / HOUR * 100).toFixed(2)}%;background:${stOf(x.s).color}"></i>`;

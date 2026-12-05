@@ -55,9 +55,9 @@
   function esc(s) { return window.escapeHtml ? window.escapeHtml(s) : String(s == null ? "" : s); }
 
   /* 상태 이름 — script_realtime.js 의 statusLabel 과 같은 표 (그건 파일 안에 갇혀 있어요) */
-  const LABEL = { idle: "☕BREAK☕", writing: "🔥WRITE🔥", focus: "💻JOB💻", multi: "💻multiT📓",
-                  rest: "☕BREAK☕", away: "💤AWAY💤", repair: "🛠️REPAIR🛠️" };
-  const CLS   = { idle: "status-rest", writing: "status-writing", focus: "status-focus", multi: "status-multi",
+  const LABEL = { idle: "☕휴식☕", ready: "⌨️착석⌨️", writing: "🔥빡집중🔥", focus: "📱딴짓📱", multi: "💡설렁설렁💡",
+                  rest: "☕휴식☕", away: "💤자리비움💤", repair: "🛠️REPAIR🛠️" };
+  const CLS   = { idle: "status-rest", ready: "status-ready", writing: "status-writing", focus: "status-focus", multi: "status-multi",
                   rest: "status-rest", away: "status-away", repair: "status-repair" };
 
   function whText(ms) {
@@ -207,7 +207,7 @@
         return `<li class="member-row">
           ${avatarHtml(nick)}
           <span class="member-nick">${esc(nick)}</span>
-          <span class="card-state ${CLS[st] || "status-rest"} member-state">${esc(row.statusLabel || LABEL[st] || "휴식")}</span>
+          <span class="card-state ${CLS[st] || "status-rest"} member-state">${esc(LABEL[st] || "휴식")}</span>
           <span class="member-wh">⏱ ${whText(row.workMs)}</span>
         </li>`; }).join("")}
       </ul></div>${바닥}`;

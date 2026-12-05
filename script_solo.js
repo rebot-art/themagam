@@ -426,7 +426,7 @@
     return 뽑음;
   }
 
-  const 상태들 = ["writing", "writing", "focus", "multi", "rest"];
+  const 상태들 = ["ready", "writing", "writing", "focus", "multi", "rest"];
   let _친구 = [];
 
   function 내닉() {

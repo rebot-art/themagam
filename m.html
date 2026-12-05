@@ -144,6 +144,7 @@
   }
   .st-writing{ background:rgba(255,59,48,.74); border-color:rgba(255,59,48,.86); color:#7A1C18; }
   .st-focus  { background:rgba(133,183,235,.74); border-color:rgba(133,183,235,.86); color:#0C3255; }
+  .st-ready  { background:rgba(142,124,195,.80); border-color:rgba(142,124,195,.92); color:#2A1F55; }
   .st-multi  { background:rgba(217,164,65,.78); border-color:rgba(217,164,65,.90); color:#4A3106; }
   .st-rest   { background:rgba(93,202,165,.74); border-color:rgba(93,202,165,.86); color:#04342C; }
   .st-away   { background:var(--fill2); border-color:var(--line); color:var(--muted); }
@@ -249,7 +250,7 @@
       <div class="stat"><div class="k">이번 주 누적</div><div class="v" id="me-week">—</div></div>
     </div>
     <p class="sub" style="margin:8px 0 0; line-height:1.6;">
-      작업 시간은 <b>🔥WRITE 전액 + 💻JOB·📓multiT 70%</b>예요. ☕BREAK·💤AWAY는 안 셉니다.
+      작업 시간은 <b>🔥빡집중 100% · ⌨️착석 90% · 💡설렁설렁 80% · 📱딴짓 70%</b>예요(12/07부터). ☕휴식·💤자리비움은 안 셉니다.
     </p>
 
     <div class="goal" id="me-goal" hidden></div>
@@ -319,17 +320,23 @@
   const DISCONNECT_GRACE_MS = 5 * 60 * 1000;
   const ONLINE_STALE_MS     = 30 * 60 * 1000;   // [2026-10-04] 작업방과 같게 (12시간 → 30분)
   const STATUSES = [
-    { v:"writing", cls:"st-writing", label:"🔥WRITE🔥" },
-    { v:"focus",   cls:"st-focus",   label:"💻JOB💻" },
-    { v:"multi",   cls:"st-multi",   label:"💻multiT📓" },
-    { v:"rest",    cls:"st-rest",    label:"☕BREAK☕" },
-    { v:"away",    cls:"st-away",    label:"💤AWAY💤" }
+    { v:"ready",   cls:"st-ready",   label:"⌨️착석⌨️" },
+    { v:"writing", cls:"st-writing", label:"🔥빡집중🔥" },
+    { v:"focus",   cls:"st-focus",   label:"📱딴짓📱" },
+    { v:"multi",   cls:"st-multi",   label:"💡설렁설렁💡" },
+    { v:"rest",    cls:"st-rest",    label:"☕휴식☕" },
+    { v:"away",    cls:"st-away",    label:"💤자리비움💤" }
   ];
   /* ⏱ 작업 시간 무게 — ★★★ script_timelog.js 의 WORK_WEIGHT 와 **같아야** 합니다.
      이 페이지는 작업방 스크립트를 안 싣습니다. checks.js 가 두 표를 견줍니다. */
-  const WORK_WEIGHT = { writing: 1, focus: 1, multi: 1, repair: 0.3 };
-  function 작업ms(status, ms){
-    const w = WORK_WEIGHT[status] || 0;
+  /* 🆕 [2026-12-06 콩] 상태표 개편 — script_timelog.js 의 STATUS_RULE_FROM·두 표와 **같아야** 합니다(체크가 견줍니다).
+     STATUS_RULE_FROM 이전 날짜는 옛 무게로 셉니다 — 지난 기록이 줄어들지 않게요. */
+  const STATUS_RULE_FROM = "2026-12-07";
+  const WORK_WEIGHT_OLD = { writing: 1, focus: 1, multi: 1, repair: 0.3 };
+  const WORK_WEIGHT = { ready: 0.9, writing: 1, focus: 0.7, multi: 0.8, repair: 0.3 };
+  function 작업ms(status, ms, day) {
+    const t = (day && String(day) < STATUS_RULE_FROM) ? WORK_WEIGHT_OLD : WORK_WEIGHT;
+    const w = t[status] || 0;
     return w ? Math.round((Number(ms) || 0) * w) : 0;
   }
   const TAGS = {
@@ -503,8 +510,8 @@
            이름을 잘못 짚으면 조용히 전부 0 으로 나옵니다. */
         Object.values(snap.val() || {}).forEach(seg => {
           if (!seg) return;
-          // WRITE 전액, JOB·multiT 70% (작업방과 같은 셈)
-          ms += 작업ms(seg.s, Math.max(0, Number(seg.b || 0) - Number(seg.a || 0)));
+          // 상태별 무게는 작업방과 같은 셈(날짜별 규칙)
+          ms += 작업ms(seg.s, Math.max(0, Number(seg.b || 0) - Number(seg.a || 0)), k);
         });
       } catch(e){}
       week += ms;

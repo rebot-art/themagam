@@ -311,9 +311,9 @@
   let _cur = "";
 
   /* 상태 이름 — script_member.js 와 같은 표 */
-  const LABEL = { idle: "☕BREAK☕", writing: "🔥WRITE🔥", focus: "💻JOB💻", multi: "💻multiT📓",
-                  rest: "☕BREAK☕", away: "💤AWAY💤", repair: "🛠️REPAIR🛠️" };
-  const CLS   = { idle: "status-rest", writing: "status-writing", focus: "status-focus", multi: "status-multi",
+  const LABEL = { idle: "☕휴식☕", ready: "⌨️착석⌨️", writing: "🔥빡집중🔥", focus: "📱딴짓📱", multi: "💡설렁설렁💡",
+                  rest: "☕휴식☕", away: "💤자리비움💤", repair: "🛠️REPAIR🛠️" };
+  const CLS   = { idle: "status-rest", ready: "status-ready", writing: "status-writing", focus: "status-focus", multi: "status-multi",
                   rest: "status-rest", away: "status-away", repair: "status-repair" };
   function whText(ms) {
     const m = Math.round(Math.max(0, Number(ms || 0)) / 60000);
@@ -384,7 +384,7 @@
         photo: (window.photoShown || window.photoSrcOf) ? (window.photoShown || window.photoSrcOf)(prof || {}) : "",
         sent: !!window.heartSentTo?.(nick),
         cls: CLS[st] || "status-rest",
-        label: row.statusLabel || LABEL[st] || "휴식",
+        label: LABEL[st] || "휴식",
         workMs: row.workMs
       };
     });

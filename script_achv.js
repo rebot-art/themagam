@@ -585,7 +585,7 @@
          새 규칙은 앞으로 쌓는 것에만 걸립니다. */
     let msTotal = 0, bestSeg = 0, bestDayMs = 0, owlDays = 0, larkDays = 0;
     let seg3hCount = 0, day8hCount = 0;
-    const 작업ms = (s, ms) => (window.workMs ? window.workMs(s, ms)
+    const 작업ms = (s, ms, day) => (window.workMs ? window.workMs(s, ms, day)
                                              : ((s === "writing" || s === "focus") ? ms : 0));
     Object.keys(segs).forEach(d => {
       if (!셀날(d)) return;
@@ -593,7 +593,7 @@
       Object.values(segs[d] || {}).forEach(seg => {
         if (!seg) return;
         const 날것 = Math.max(0, Number(seg.b || 0) - Number(seg.a || 0));
-        const len = 작업ms(seg.s, 날것);
+        const len = 작업ms(seg.s, 날것, d);
         if (len <= 0) return;
         dayMs += len;
         if (len >= 3 * 3600e3) seg3hCount++;
@@ -848,7 +848,7 @@
              업적 일곱 개의 설명에 저마다 무게를 적으면 목록이 시끄러워져요.
              갈래 이름 아래 한 번이면 충분합니다. */
           const 기준 = (g === "작업 시간")
-            ? `<p class="achv-gnote">🔥WRITE는 <b>그대로</b>, 💻JOB·📓multiT는 <b>70%</b>로 셉니다</p>` : "";
+            ? `<p class="achv-gnote">🔥빡집중 <b>100%</b> · ⌨️착석 <b>90%</b> · 💡설렁설렁 <b>80%</b> · 📱딴짓 <b>70%</b>로 셉니다 (12/07부터)</p>` : "";
           return `<div class="achv-g">${esc(g)} <small>${done}/${list.length}</small></div>
                   ${기준}
                   <ul class="achv-list">${list.map(rowHtml).join("")}</ul>`;

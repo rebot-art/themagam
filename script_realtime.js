@@ -557,7 +557,7 @@
     "다작":   { e: "✍️", t: "다작 — 글자수 달성",    c: "그달 글자수가 '의무 출석일 × 하루 기준(기본 2000자)' 이상" },
     "뽀모왕": { e: "🍅", t: "뽀모왕 — 뽀모 완주 달성",     c: "그달 뽀모 완주가 '의무 출석일 × 하루 기준(기본 6개)' 이상" },
     "완결러": { e: "📚", t: "완결러 — 회차 마침 달성",      c: "그달 Work Log 회차 '마침'을 1번이라도 함" },
-    "인사왕": { e: "🙋‍♂️", t: "인사왕 — 대화 상위",       c: "그달 채팅 보낸 줄 수(하루 100줄까지) 상위 20명" },
+    "인사왕": { e: "🙋‍♂️", t: "인사왕 — 인사한 날 상위",       c: "그달 하루 채팅 7번 이상 보낸 날이 많은 순 상위 20명" },
     "올빼미": { e: "🦉", t: "올빼미 — 밤 23~03시 상위",  c: "밤 23~03시에 쌓은 작업 시간 상위 20명" },
     "아침형": { e: "🌅", t: "아침형 — 아침 05~09시 상위", c: "아침 05~09시에 쌓은 작업 시간 상위 20명" },
     "새싹":   { e: "🌱", t: "새싹 — 첫 달에 출석 기준 달성", c: "들어온 첫 달에 출석 기준을 채우면 (한 번만)" }
@@ -586,7 +586,7 @@
       case "다작": return `그달 글자수가 '의무 출석일 × 하루 ${수}자' 이상`;
       case "뽀모왕": return `그달 뽀모 완주가 '의무 출석일 × 하루 ${수}개' 이상`;
       case "완결러": return n > 1 ? `그달 Work Log 회차 '마침'을 ${수}번 이상 함` : b.c;
-      case "인사왕": return `그달 채팅 보낸 줄 수(하루 100줄까지) 상위 ${수}명`;
+      case "인사왕": return `그달 하루 채팅 7번 이상 보낸 날이 많은 순 상위 ${수}명`;
       case "올빼미": return `밤 23~03시에 쌓은 작업 시간 상위 ${수}명`;
       case "아침형": return `아침 05~09시에 쌓은 작업 시간 상위 ${수}명`;
       default: return b.c;
@@ -1797,7 +1797,7 @@
     if (!n) return data;
     const out = Object.assign({}, data);
     const 분 = Math.floor(now / 60000);
-    const ST = ["writing", "focus", "multi", "rest", "away"];
+    const ST = ["ready", "writing", "focus", "multi", "rest", "away"];
     for (let i = 0; i < n; i++) {
       const name = "시험" + String(i + 1).padStart(2, "0");
       if (out[name]) continue;
@@ -2124,8 +2124,8 @@
              ★ 내 카드의 문 셋(프사·상태·목표)도 그대로 답니다. */
           let 단순 = "";
           if (window.isLiteCards?.()) {
-            const 상태글 = ({ idle: "BREAK", rest: "BREAK", writing: "WRITE", focus: "JOB",
-                             multi: "multiT", away: "AWAY", repair: "REPAIR" })[st] || "BREAK";
+            const 상태글 = ({ idle: "휴식", rest: "휴식", ready: "착석", writing: "빡집중", focus: "딴짓",
+                             multi: "설렁설렁", away: "자리비움", repair: "REPAIR" })[st] || "휴식";
             const 곁 = `${proomChip}${pomoChip}`.trim();
             단순 = (`
             <div class="user-card lite-card ${cls}${isMine ? " is-me" : ""}${connOk ? "" : " is-off"}${
@@ -2189,12 +2189,12 @@
                   <div class="card-state-row">
                     <span class="card-state ${cls}${isMine ? " is-clickable" : ""}"${
                       isMine ? ' data-pick-status="1" role="button" tabindex="0" title="상태 바꾸기"' : ""
-                    }>${escapeHtml(상태이름풀기(row.statusLabel || statusLabel(st)))}</span>
+                    }>${escapeHtml(상태이름풀기(statusLabel(st)))}</span>
                     <!-- 폭 기준자 — 눈에는 안 보이지만 자리는 차지합니다.
                          가장 긴 상태(🔥초집중🔥)를 모든 카드에 똑같이 심어 두면,
                          상태가 짧은 사람의 카드도 오른쪽 칸 폭이 같아집니다.
                          덕분에 카드마다 프사 크기가 들쭉날쭉해지지 않아요. -->
-                    <span class="card-state-ghost" aria-hidden="true">🔥초집중🔥</span>
+                    <span class="card-state-ghost" aria-hidden="true">💡설렁설렁💡</span>
                   </div>
                 </div>
               </div>
@@ -2491,13 +2491,14 @@
     /* [2026-08-03] 상태는 Work · Break 둘뿐입니다. 저장값은 그대로
        (writing/rest), 옛 데이터의 focus/away 도 두 이름으로 접힙니다. */
     return ({
-      idle:    "☕BREAK☕",
-      writing: "🔥WRITE🔥",
-      focus:   "💻JOB💻",
-      /* 📓 [2026-08-23 — 콩] 병행 작업. 작업 시간에 70% 들어갑니다 */
-      multi:   "💻multiT📓",
-      rest:    "☕BREAK☕",
-      away:    "💤AWAY💤",
+      /* 🆕 [2026-12-06 콩] 상태표 개편 — 저장값은 그대로, 이름만 바뀝니다 */
+      idle:    "☕휴식☕",
+      ready:   "⌨️착석⌨️",
+      writing: "🔥빡집중🔥",
+      focus:   "📱딴짓📱",
+      multi:   "💡설렁설렁💡",
+      rest:    "☕휴식☕",
+      away:    "💤자리비움💤",
       /* 🛠️ [2026-08-22 — 콩] 방장이 방을 손볼 때 거는 표시.
          고르는 건 방장뿐이지만 **읽는 건 모두**라 여기에 있어야 합니다. */
       repair:  "🛠️REPAIR🛠️"
@@ -2519,6 +2520,7 @@
   function statusClass(code) {
     return ({
       idle: "status-rest",
+      ready: "status-ready",
       writing: "status-writing",
       focus: "status-focus",
       multi: "status-multi",

@@ -76,7 +76,7 @@
 
   function _saveTag() {
     try {
-      if (_autoAway) AppStore.setItem(_tagKey(), _prevStatus || "writing");
+      if (_autoAway) AppStore.setItem(_tagKey(), _prevStatus || "ready");
       else AppStore.removeItem(_tagKey());
     } catch (e) {}
   }
@@ -159,7 +159,7 @@
     const raw = document.getElementById("db-status")?.value || "";
     if (!raw) return;
     if (_curStatus() !== "away") { _autoAway = false; _saveTag(); return; }
-    const back = _prevStatus || "writing";
+    const back = _prevStatus || "ready";
     _autoAway = false;
     _prevStatus = null;
     _saveTag();

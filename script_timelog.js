@@ -43,11 +43,15 @@
 (function () {
 
   const STATUSES = [
-    { id: "writing", label: "Write(집필)",   color: "#C0392B" },
-    { id: "focus",   label: "Job(다른 일)",  color: "#5B7BB8" },
-    { id: "multi",   label: "multiT(병행)",  color: "#D9A441" },
-    { id: "rest",    label: "Break(휴식)",   color: "#2E8B6B" },
-    { id: "away",    label: "Away(자리비움)", color: "#8A8F98" }
+    /* 🆕 [2026-12-06 콩] 상태표 개편 — 저장 이름(id)은 그대로, 보이는 이름만 바뀝니다.
+         writing = 🔥빡집중 · focus = 📱딴짓 · multi = 💡설렁설렁 · rest = 휴식 · away = 자리비움
+         ready(⌨️착석)만 새 id 입니다 — 접속하면 늘 이 상태로 시작해요. */
+    { id: "ready",   label: "착석",   color: "#8E7CC3" },
+    { id: "writing", label: "빡집중",        color: "#C0392B" },
+    { id: "focus",   label: "딴짓",          color: "#5B7BB8" },
+    { id: "multi",   label: "설렁설렁",      color: "#D9A441" },
+    { id: "rest",    label: "휴식",          color: "#2E8B6B" },
+    { id: "away",    label: "자리비움",      color: "#8A8F98" }
   ];
   const STATUS_IDS = STATUSES.map(s => s.id);
 
@@ -91,18 +95,30 @@
      오후 → 확정), 그때마다 위 숫자만 고치니 지난 기록까지 한꺼번에
      다시 셈해졌습니다. 이 방식의 값어치가 바로 그것이에요.
      ===================================================================== */
-  /* ★ [2026-11-18 콩] 초집중·멀티도 100% 인정 (수리만 30%) */
-  const WORK_WEIGHT = { writing: 1, focus: 1, multi: 1, repair: 0.3 };
+  /* ★★★ [2026-12-06 콩] 상태표 개편 — 새 무게는 **STATUS_RULE_FROM 날짜부터만** 적용합니다.
+       ⌨️착석 90% · 🔥빡집중 100% · 📱딴짓 70% · 💡설렁설렁 80% · 휴식·자리비움 0% · 🛠️REPAIR 30%
+     그 이전 날짜는 옛 무게(writing·focus·multi 모두 100%, REPAIR 30%)로 그대로 셉니다 —
+     지난 기록이 줄어들지 않게요. 새 파일을 올린 날로 맞추려면 아래 날짜만 고치세요.
+     ★ 같은 값이 script_admin.js · m.html 에도 있습니다(체크가 셋이 같은지 지킵니다). */
+  const STATUS_RULE_FROM = "2026-12-07";
+  const WORK_WEIGHT_OLD = { writing: 1, focus: 1, multi: 1, repair: 0.3 };
+  const WORK_WEIGHT = { ready: 0.9, writing: 1, focus: 0.7, multi: 0.8, repair: 0.3 };
+
+  /** 그날(YYYY-MM-DD)에 이 상태가 작업 시간에 들어가는 무게 — 날짜를 모르면 오늘 기준(새 규칙) */
+  function weightOf(status, day) {
+    const t = (day && String(day) < STATUS_RULE_FROM) ? WORK_WEIGHT_OLD : WORK_WEIGHT;
+    return t[status] || 0;
+  }
 
   /** 한 구간(또는 상태별 합)이 작업 시간에 얼마나 들어가는가 */
-  function workMs(status, ms) {
-    const w = WORK_WEIGHT[status] || 0;
+  function workMs(status, ms, day) {
+    const w = weightOf(status, day);
     return w ? Math.round((Number(ms) || 0) * w) : 0;
   }
-  /** { 상태: ms } 그릇을 작업 시간 합계로 (WRITE 전액 + JOB·multiT 70%) */
-  function workSum(totals) {
+  /** { 상태: ms } 그릇을 작업 시간 합계로 — day 를 주면 그날의 규칙으로 */
+  function workSum(totals, day) {
     let n = 0;
-    for (const s in WORK_WEIGHT) n += workMs(s, (totals || {})[s]);
+    for (const s in WORK_WEIGHT) n += workMs(s, (totals || {})[s], day);
     return n;
   }
   /** 작업 시간에 조금이라도 들어가는 상태인가 */
@@ -342,7 +358,7 @@
         if (ms > 0) 합[v.s] = (합[v.s] || 0) + ms;
       });
       _닫힌머문[day] = staySum(합);
-      _닫힌작업[day] = workSum(합);
+      _닫힌작업[day] = workSum(합, day);
     } catch (e) { /* 못 읽으면 다음에 다시 */ }
   }
   function stayPrimed(day) { return _닫힌머문[day] !== undefined; }
@@ -367,7 +383,7 @@
       if (ds > 0) {
         const 끝 = Math.min(_offlineSince ? _offlineSince : nowMs(), ds + 24 * 60 * 60 * 1000);
         const 시작 = Math.max(Number(_cur.a), ds);
-        if (끝 > 시작) n += workMs(_cur.s, Math.min(끝 - 시작, SEG_CAP_MS));
+        if (끝 > 시작) n += workMs(_cur.s, Math.min(끝 - 시작, SEG_CAP_MS), day);
       }
     }
     return n;
@@ -417,14 +433,14 @@
 
       /* ① 작업 분 (무게 침) → worktime */
       try {
-        const 분 = Math.round(workSum(합) / 60000);
+        const 분 = Math.round(workSum(합, day) / 60000);
         if (_공개보낸[day] !== 분) {            // 안 바뀌었으면 안 씁니다
           _공개보낸[day] = 분;
           await db.ref(`worktime/${day}/${myNick}`).set(분);
         }
       } catch (e) { /* 공개 칸은 곁다리라 조용히 넘깁니다 */ }
 
-      _닫힌작업[day] = workSum(합);
+      _닫힌작업[day] = workSum(합, day);
       _닫힌머문[day] = staySum(합);             // 지금 열린 구간을 더하면 "그날 지금까지" 가 됩니다 (liveStayMs)
 
       /* ② 머문 분 (무게 없음) → attendance 의 m · 개인 달력용 mins
@@ -842,9 +858,9 @@
     const isThisWeek = backWeeks === 0;
     /* ★ [2026-08-23] 손으로 더하지 않습니다 — workSum 하나가 규칙을 압니다
        (상태마다 무게가 다릅니다. 위 WORK_WEIGHT 주석 참고) */
-    const sumWork = workSum(today.totals);
-    const maxDay = Math.max(1, ...rows.map(r => workSum(r.totals)));
-    const weekWork = rows.reduce((a, r) => a + workSum(r.totals), 0);
+    const sumWork = workSum(today.totals, today.date);
+    const maxDay = Math.max(1, ...rows.map(r => workSum(r.totals, r.date)));
+    const weekWork = rows.reduce((a, r) => a + workSum(r.totals, r.date), 0);
     const weekPomo = rows.reduce((a, r) => a + r.pomo, 0);
     const weekLabel = isThisWeek ? "지난 7일" : `${backWeeks}주 전`;
 
@@ -852,13 +868,13 @@
     const todayHtml = !isThisWeek ? "" : `
       <div class="rec-today">
         <div class="rec-big">${fmtDur(sumWork)}</div>
-        <div class="rec-sub">오늘 작업 시간 — 🔥WRITE는 <b>그대로</b>, 💻JOB·📓multiT는 <b>70%</b>만 쌓여요<br>
-          집필만 온전히 인정하고, 다른 일을 함께 하는 시간은 70%로 셉니다.<br>
+        <div class="rec-sub">오늘 작업 시간 — 🔥빡집중 <b>100%</b> · ⌨️착석 <b>90%</b> · 💡설렁설렁 <b>80%</b> · 📱딴짓 <b>70%</b><br>
+          휴식·자리비움은 작업 시간에 안 들어가요. (접속해 있던 시간, 출석은 상태와 상관없이 100%예요)<br>
           <b>카드의 타이머를 리셋해도 이 기록은 그대로예요.</b></div>
       </div>
 
       <div class="rec-bars">
-        ${["writing", "focus", "multi", "rest", "away"].map(id => {
+        ${["ready", "writing", "focus", "multi", "rest", "away"].map(id => {
           const st = STATUSES.find(x => x.id === id);
           return { label: st.label, color: st.color, v: today.totals[id] };
         }).map(s2 => {
@@ -883,7 +899,7 @@
       </div>
       <div class="rec-week">
         ${rows.map(r => {
-          const v = workSum(r.totals);
+          const v = workSum(r.totals, r.date);
           const h = Math.max(3, Math.round(v / maxDay * 74));
           const d = new Date(r.date + "T00:00:00");
           const isToday = isThisWeek && r === today;
@@ -1013,7 +1029,7 @@
     catch (e) { return ""; }
 
     const pts = rows.map((r, i) => {
-      const ms = workSum(r.totals);
+      const ms = workSum(r.totals, r.date);
       return { v: Math.round(ms / 60000), label: `${now.getMonth() + 1}/${i + 1}` };
     });
     const 합분 = pts.reduce((a, p) => a + p.v, 0);
@@ -1023,7 +1039,7 @@
     }
     const h = Math.floor(합분 / 60), m = 합분 % 60;
     const 꼬리 = h ? (m ? `${h}시간 ${m}분` : `${h}시간`) : `${m}분`;
-    return `<div class="rec-h2">이번 달 하루하루 <span class="hint">(Write 전액 + Job·multiT 70% · 분)</span></div>
+    return `<div class="rec-h2">이번 달 하루하루 <span class="hint">(빡집중 100% · 착석 90% · 설렁설렁 80% · 딴짓 70% · 분)</span></div>
             ${그림(pts)}
             <div class="rec-foot">이번 달 <b>${꼬리}</b></div>`;
   }
@@ -1076,7 +1092,7 @@
     try {
       /* 카드의 타이머만 표시를 반영합니다 (나의 작업 기록은 그대로) */
       const rows = await loadSummary(myNick, 1, 0, { applyReset: true });
-      _todayWork = { ms: workSum(rows[0].totals), at: nowMs() };
+      _todayWork = { ms: workSum(rows[0].totals, rows[0].date), at: nowMs() };
       window.updateStatus?.(true);   // 새 값을 카드에 반영
       renderTimerResetNote(rows[0]);
     } catch (e) {}
@@ -1126,13 +1142,13 @@
     L.push(`■ Working hours (${달이름})`);
     let tw = 0, tp = 0;
     rows.forEach(r => {
-      const v = workSum(r.totals);
+      const v = workSum(r.totals, r.date);
       tw += v; tp += r.pomo;
-      L.push(`${r.date}  Write ${fmtDur(r.totals.writing)} · Job ${fmtDur(r.totals.focus)} · multiT ${fmtDur(r.totals.multi)} · Break ${fmtDur(r.totals.rest)} · Away ${fmtDur(r.totals.away)} · 🍅 ${r.pomo}`);
+      L.push(`${r.date}  착석 ${fmtDur(r.totals.ready)} · 빡집중 ${fmtDur(r.totals.writing)} · 딴짓 ${fmtDur(r.totals.focus)} · 설렁설렁 ${fmtDur(r.totals.multi)} · 휴식 ${fmtDur(r.totals.rest)} · 자리비움 ${fmtDur(r.totals.away)} · 🍅 ${r.pomo}`);
     });
     /* ★ 값(tw)은 workSum 이라 무게가 이미 쳐져 있습니다. 라벨이 단순히
        "Write+Job" 이면 위 줄을 손으로 더해 봐도 안 맞아 헷갈려요. */
-    L.push(`합계      작업 시간 ${fmtDur(tw)} (Write 전액 + Job·multiT 70%) · 🍅 ${tp}`);
+    L.push(`합계      작업 시간 ${fmtDur(tw)} (빡집중 100% · 착석 90% · 설렁설렁 80% · 딴짓 70%) · 🍅 ${tp}`);
     L.push("");
     L.push(`■ Letters (${달이름})`);
 
@@ -1228,8 +1244,8 @@
     }
   };
 
-  window.workMs = workMs; window.workSum = workSum; window.isWorkStatus = isWorkStatus;
-  window.TimeLog = { STATUSES, STATUS_IDS, WORK_WEIGHT, workMs, workSum, staySum, VALID_STAY_MIN, isWorkStatus, liveStayMs, liveWorkMs, curStatus, readSegs, liveSeg, primeStay, stayPrimed,
+  window.workMs = workMs; window.workSum = workSum; window.weightOf = weightOf; window.isWorkStatus = isWorkStatus;
+  window.TimeLog = { STATUSES, STATUS_IDS, WORK_WEIGHT, WORK_WEIGHT_OLD, STATUS_RULE_FROM, weightOf, workMs, workSum, staySum, VALID_STAY_MIN, isWorkStatus, liveStayMs, liveWorkMs, curStatus, readSegs, liveSeg, primeStay, stayPrimed,
                      GAP_LIMIT_MS, OFFLINE_MIN_MS, SEG_CAP_MS,
                      loadSummary, fmtDur, pushSegment };
   if (typeof module !== "undefined" && module.exports) module.exports = window.TimeLog;

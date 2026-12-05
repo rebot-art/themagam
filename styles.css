@@ -13483,3 +13483,16 @@ html.lefttabs-on #dock-pill-notice{ display: none !important; }
   html.lside-notice.lefttabs-on .cards-area{ padding-left: calc(min(400px, max(130px, var(--lside-avail))) + var(--side-strip, 40px)); }
   html.lside-files.lefttabs-on .cards-area{ padding-left: calc(min(400px, max(130px, var(--lside-avail))) + var(--side-strip, 40px)); }
 }
+
+/* =====================================================================
+   ⌨️ 착석 (status-ready) — 2026-12-06 콩 상태표 개편
+   접속하면 늘 이 상태로 시작합니다. 불투명 단색 — 테마·다크와 무관하게 늘 같게
+   (카드 · 고르기 판 · 가볍게 보기 글자색). 색은 빡집중(빨강)·딴짓(파랑)·설렁설렁(노랑)과 겹치지 않는 연보라.
+   ===================================================================== */
+.card-state.status-ready,
+:root[data-is-dark="true"] .card-state.status-ready{
+  background: #8E7CC3; border-color: #8E7CC3; color: #FAF7FF;
+}
+.status-pop-item.status-ready{ background:#8E7CC3; color:#FAF7FF; }
+.lite-card .lite-st.status-ready{ color: #7A66B8; }
+.status-pop.is-lite .status-ready{ color: #7A66B8 !important; }
