@@ -2124,8 +2124,8 @@
              ★ 내 카드의 문 셋(프사·상태·목표)도 그대로 답니다. */
           let 단순 = "";
           if (window.isLiteCards?.()) {
-            const 상태글 = ({ idle: "휴식", rest: "휴식", ready: "착석", writing: "빡집중", focus: "딴짓",
-                             multi: "설렁설렁", away: "자리비움", repair: "REPAIR" })[st] || "휴식";
+            const 상태글 = ({ idle: "Break", rest: "Break", ready: "Seated", writing: "Focused", focus: "Distracting",
+                             multi: "Roughly", away: "Away", repair: "REPAIR" })[st] || "Break";
             const 곁 = `${proomChip}${pomoChip}`.trim();
             단순 = (`
             <div class="user-card lite-card ${cls}${isMine ? " is-me" : ""}${connOk ? "" : " is-off"}${
@@ -2194,7 +2194,7 @@
                          가장 긴 상태(🔥초집중🔥)를 모든 카드에 똑같이 심어 두면,
                          상태가 짧은 사람의 카드도 오른쪽 칸 폭이 같아집니다.
                          덕분에 카드마다 프사 크기가 들쭉날쭉해지지 않아요. -->
-                    <span class="card-state-ghost" aria-hidden="true">💡설렁설렁💡</span>
+                    <span class="card-state-ghost" aria-hidden="true">📱Distracting📱</span>
                   </div>
                 </div>
               </div>
@@ -2492,17 +2492,17 @@
        (writing/rest), 옛 데이터의 focus/away 도 두 이름으로 접힙니다. */
     return ({
       /* 🆕 [2026-12-06 콩] 상태표 개편 — 저장값은 그대로, 이름만 바뀝니다 */
-      idle:    "☕휴식☕",
-      ready:   "⌨️착석⌨️",
-      writing: "🔥빡집중🔥",
-      focus:   "📱딴짓📱",
-      multi:   "💡설렁설렁💡",
-      rest:    "☕휴식☕",
-      away:    "💤자리비움💤",
+      idle:    "☕Break☕",
+      ready:   "⌨️Seated⌨️",
+      writing: "🔥Focused🔥",
+      focus:   "📱Distracting📱",
+      multi:   "💡Roughly💡",
+      rest:    "☕Break☕",
+      away:    "💤Away💤",
       /* 🛠️ [2026-08-22 — 콩] 방장이 방을 손볼 때 거는 표시.
          고르는 건 방장뿐이지만 **읽는 건 모두**라 여기에 있어야 합니다. */
       repair:  "🛠️REPAIR🛠️"
-    })[code] || "휴식";
+    })[code] || "Break";
   }
 
   /* ⏰ [2026-10-12 콩] 🎯 목표 줄의 연한 진척 바 — 데드라인이 있는 사람만, **오늘 날짜의 값만**.

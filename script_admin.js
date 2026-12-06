@@ -258,7 +258,7 @@
     loadAllowList();
     loadHello();
     loadVerPause();
-    if (isOwner) { loadStaffList(); loadShareLimit(); loadHelpers(); loadBoardNotice(); loadHonor(); autoHonor(); }
+    if (isOwner) { loadStaffList(); loadShareLimit(); loadHelpers(); loadBoardNotice(); loadHonor(); loadHonorExclude(); autoHonor(); }
   }
 
   /* =====================================================================
@@ -3557,6 +3557,7 @@
                    ★ 그 기간에 활동 기록이 아무도 없으면(기록 시작 전 기간) 활동을 빼고
                      나머지 셋의 비율(40:30:15)로 100% 를 채웁니다.
      ★ 방장·부방장·내보낸 닉은 후보에서 뺍니다 (이미 방장 딱지가 있으니까요).
+     ★ 🚫 제외 명단(ownerPrivate/honorExclude, 방장만 읽음)에 적힌 닉도 뺍니다 — 손으로도 자동으로도 (2026-12-06 콩).
      ★ [뽑기 시작] 을 눌렀을 때만 읽습니다 — 멤버마다 3번(휴가·개인사정·구간) 읽어요.
      ★ 저장 = config/honorary = { from, to, list:{닉:true}, at } (방 카드가 list 만 읽음)
        기록 남기기 = config/honoraryHist/{from}_{to}
@@ -3611,7 +3612,9 @@
 
   /* 읽어서 점수를 매깁니다 — 손으로 뽑을 때(runHonor)와 분기 자동(autoHonor)이 **같은 계산**을 씁니다 */
   async function computeHonor(from, to) {
-      const [nsnap, bsnap, vsnap, asnap, wsnap] = await Promise.all([
+      /* 🚫 제외 명단 (방장 전용 자리) — 못 읽으면 일부러 에러를 내서 자동 뽑기가 멈추게 합니다 (제외한 사람이 뽑히면 안 되니까) */
+      const [exsnap, nsnap, bsnap, vsnap, asnap, wsnap] = await Promise.all([
+        db.ref("ownerPrivate/honorExclude").once("value"),
         db.ref("nickOwner").once("value"),
         db.ref("config/ban").once("value").catch(() => null),
         db.ref("config/vice").once("value").catch(() => null),
@@ -3619,9 +3622,10 @@
         db.ref("wordlog").orderByKey().startAt(`${from}-01`).endAt(`${to}-31`).once("value")
       ]);
       const ban = (bsnap && bsnap.val()) || {}, vice = (vsnap && vsnap.val()) || {};
+      const exclude = exsnap.val() || {};
       const att = asnap.val() || {}, wl = wsnap.val() || {};
       const nicks = Object.keys(nsnap.val() || {})
-        .filter(n => n !== ADMIN_NICK && vice[n] !== true && !ban[n])
+        .filter(n => n !== ADMIN_NICK && vice[n] !== true && !ban[n] && !exclude[n])
         .sort((a, b) => a.localeCompare(b, "ko"));
       const firstSeen = (await loadFirstSeen(nicks)) || {};
       const 첫날 = `${from}-01`;
@@ -3792,6 +3796,41 @@
       console.warn("[adm honor auto]", e);
       try { if (맡김) await 맡김.remove(); } catch (e2) {}                     // 실패하면 자리를 비워 다음에 다시
     }
+  }
+
+  /* 🚫 명예 멤버 제외 명단 (2026-12-06 콩) — 방장만 읽고 씁니다: ownerPrivate/honorExclude/{닉}: true
+     ★ config 가 아니라 ownerPrivate 에 둔 까닭: config 는 누구나 읽을 수 있어서 부방장·멤버가 개발자도구로 볼 수 있어요.
+       ownerPrivate 는 보안규칙이 방장 uid 에게만 읽기·쓰기를 열어 둡니다. */
+  async function loadHonorExclude() {
+    const box = el("adm-honor-ex-list");
+    if (!box || !isOwner) return;
+    try {
+      const v = (await db.ref("ownerPrivate/honorExclude").once("value")).val() || {};
+      const names = Object.keys(v).sort((a, b) => a.localeCompare(b, "ko"));
+      box.innerHTML = names.length
+        ? names.map(n => `<span class="adm-chip">${escapeHtml(n)} <button class="adm-btn" data-honor-ex-del="${escapeHtml(n)}" title="제외 풀기">✕</button></span>`).join(" ")
+        : `<span style="opacity:.6">제외한 분이 없어요.</span>`;
+    } catch (e) { box.textContent = "제외 명단을 읽지 못했어요."; }
+  }
+  async function addHonorExclude() {
+    if (!ownerOnly("명예 멤버 제외")) return;
+    const inp = el("adm-honor-ex-nick"), n = (inp && inp.value || "").trim();
+    if (!n) { msg("adm-honor-ex-msg", "닉네임을 적어 주세요.", true); return; }
+    if (/[.#$\[\]\/]/.test(n)) { msg("adm-honor-ex-msg", "닉네임에 쓸 수 없는 글자가 있어요.", true); return; }
+    try {
+      await db.ref(`ownerPrivate/honorExclude/${n}`).set(true);
+      inp.value = "";
+      msg("adm-honor-ex-msg", `✅ ${n} 님을 제외했어요. 다음 뽑기부터 후보에서 빠져요.`);
+      loadHonorExclude();
+    } catch (e) { msg("adm-honor-ex-msg", "저장하지 못했어요. 보안규칙에 ownerPrivate 를 붙여 넣었는지 확인해 주세요.", true); }
+  }
+  async function delHonorExclude(n) {
+    if (!ownerOnly("명예 멤버 제외 풀기")) return;
+    try {
+      await db.ref(`ownerPrivate/honorExclude/${n}`).remove();
+      msg("adm-honor-ex-msg", `${n} 님의 제외를 풀었어요.`);
+      loadHonorExclude();
+    } catch (e) { msg("adm-honor-ex-msg", "풀지 못했어요.", true); }
   }
 
   async function saveHonor() {
@@ -4164,6 +4203,10 @@
     el("adm-honor-run")?.addEventListener("click", runHonor);
     el("adm-honor-save")?.addEventListener("click", saveHonor);
     el("adm-honor-clear")?.addEventListener("click", clearHonor);
+    el("adm-honor-ex-add")?.addEventListener("click", addHonorExclude);
+    el("adm-honor-ex-list")?.addEventListener("click", e => {
+      const b = e.target.closest("[data-honor-ex-del]"); if (b) delHonorExclude(b.getAttribute("data-honor-ex-del"));
+    });
     el("adm-honor-list")?.addEventListener("change", e => {     // 최대 7명 — 여덟째를 누르면 되돌립니다
       const c = e.target;
       if (c && c.matches && c.matches("[data-honor-nick]") &&

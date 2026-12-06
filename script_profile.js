@@ -2927,10 +2927,10 @@ window.rerenderUserCards = function () {
      ★ 🛠️REPAIR 는 방장에게만 보입니다 — 아래 고를수있나() 가 거릅니다. 시간 기록에서는
        30% 로 쌓입니다(script_timelog.js). */
   const CHOICES = [
-    { v: "ready",   label: "⌨️착석⌨️", cls: "status-ready"   },   /* 90% */
     { v: "writing", label: "🔥빡집중🔥",     cls: "status-writing" },   /* 100% */
-    { v: "focus",   label: "📱딴짓📱",       cls: "status-focus"   },   /* 70% */
+    { v: "ready",   label: "⌨️착석⌨️", cls: "status-ready"   },   /* 90% */
     { v: "multi",   label: "💡설렁설렁💡",   cls: "status-multi"   },   /* 80% */
+    { v: "focus",   label: "📱딴짓📱",       cls: "status-focus"   },   /* 70% */
     { v: "rest",    label: "☕휴식☕",        cls: "status-rest"    },   /* 0% */
     { v: "away",    label: "💤자리비움💤",   cls: "status-away"    },   /* 0% */
     { v: "repair",  label: "🛠️REPAIR🛠️",    cls: "status-repair", 방장만: true }

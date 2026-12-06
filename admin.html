@@ -829,6 +829,15 @@
           🗓 <b>분기마다 자동</b>으로도 뽑혀요 — 2027년 1월부터, 분기가 끝난 뒤 방장이 이 페이지를 처음 열 때 직전 분기(1/1→10~12월 · 4/1→1~3월 · 7/1→4~6월 · 10/1→7~9월)를 뽑아 지금 명단을 갈아 끼워요. 그 전에는 지금 명단이 그대로예요.</p>
         <div id="adm-honor-now" class="adm-vac-dates"></div>
         <div class="adm-gap"></div>
+        <!-- 🚫 명예 멤버 제외 명단 (2026-12-06 콩) — 방장만 읽고 쓰는 ownerPrivate/honorExclude (부방장·운영진은 읽을 수 없음) -->
+        <div id="adm-honor-ex-box">
+          <b>🚫 명예 멤버 제외 명단</b> <span style="font-size:12px; color:#8A7B68;">방장만 볼 수 있어요 (부방장·운영진도 못 봐요)</span>
+          <div id="adm-honor-ex-list" class="adm-vac-dates"></div>
+          <input type="text" id="adm-honor-ex-nick" placeholder="제외할 닉네임" maxlength="40" autocomplete="off">
+          <button class="adm-btn" id="adm-honor-ex-add">➕ 제외에 넣기</button>
+          <div class="adm-msg" id="adm-honor-ex-msg"></div>
+        </div>
+        <div class="adm-gap"></div>
         <div><select id="adm-honor-from"></select> ~ <select id="adm-honor-to"></select>
         <button class="adm-btn" id="adm-honor-run">🔍 뽑기 시작</button></div>
         <div id="adm-honor-list"><div class="adm-msg">기간을 고르고 [뽑기 시작]을 눌러 주세요.</div></div>
@@ -1208,7 +1217,7 @@
 
   <!-- 🎑 명절 표 — 출근부가 의무 출석일을 낮출 때 봅니다 (멤버 화면과 같은 파일) -->
   <script src="script_holiday.js"></script>
-  <script src="script_admin.js?v=202612051738"></script>
+  <script src="script_admin.js?v=202612060637"></script>
 
 <!-- =====================================================================
      🕘 입장 기록 — 하루치 입장을 일어난 순서대로 (2026-08-14 간소화)
