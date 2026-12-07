@@ -12,7 +12,7 @@
      · 특정 레벨(MILESTONES)에 닿으면 **채팅 창에 캐릭터 모습과 함께** 승급을 알립니다
      · 방치하면 배고프다(HP 감소) → 쓰러진다 → 모험을 떠난다(도망)
      · 그림 = 픽셀 아트 (코드로 그립니다 — LINES 표). ★ 새(鳥) 모양은 쓰지 않습니다 (콩이 무서워함)
-     · 시작할 때 6라인 중 하나가 랜덤: 왕족(왕자·공주 랜덤) · 용사 · 마법사 · 기사 · 사제 · 백성
+     · 시작할 때 11라인 중 하나가 랜덤: 왕족(왕자·공주 랜덤) · 용사 · 마법사 · 기사 · 사제 · 백성 · 해적 · 닌자 · 탐험가 · 요정 · 마녀
      · 승급 레벨 = 1 / 3 / 6 / 10 / 15 / 25 (STAGE_AT)
      · 먹이에 🖥 화면 공유 시간도 포함 (30분에 1점, 하루 2시간=4점까지 — 동시 8명 제한이라 공평하게 조금만) — 콩 2026-12-07
      · 카드를 누르면 점수 기준 설명서가 뜹니다 (manual)
@@ -30,7 +30,7 @@
 
    [저장]
    users/{닉}/pet = { ln, born, xp, sync, fed, ann, best, runs, gone, at }
-     ln   = 라인(prince/princess/hero/mage/knight/priest/folk) — 시작할 때 한 번 정해짐
+     ln   = 라인(prince/princess/hero/mage/knight/priest/folk/pirate/ninja/explorer/fairy/witch) — 시작할 때 한 번 정해짐
      xp   = 어제까지 접은 점수 · sync = 마지막으로 접은 날 · fed = 마지막으로 점수를 얻은 날
      ann  = 승급 알림을 낸 가장 높은 레벨 · gone = 모험을 떠났는지
    ★ 보안규칙: users/$nick 은 **본인만** 읽고 씁니다 → 규칙을 고치지 않습니다.
@@ -115,10 +115,46 @@
       { top: "#C8423A", trim: "#8A5A2B", pants: "#5A4A3A", hair: "#3A2A1A", hat: "cap", hc: "#378ADD", item: "bag" },
       { top: "#D9C7A0", trim: "#8A5A2B", apron: "#8A5A2B", pants: "#5A4A3A", hair: "#3A2A1A", hat: "band", hc: "#C8423A", item: "hammer" },
       { top: "#8A5A2B", trim: "#D9C7A0", robe: 1, hair: "#EFEFF5", beard: "#EFEFF5", item: "staff" },
-      { top: "#5AAE7A", trim: GOLD, pants: "#3A6A4A", hair: "#3A2A1A", cape: "#C8423A", hat: "wheat", item: "goldhoe", sp: [[1, 6, "#F4A6C0"], [14, 9, "#F4A6C0"], [2, 13, Y]] }] }
+      { top: "#5AAE7A", trim: GOLD, pants: "#3A6A4A", hair: "#3A2A1A", cape: "#C8423A", hat: "wheat", item: "goldhoe", sp: [[1, 6, "#F4A6C0"], [14, 9, "#F4A6C0"], [2, 13, Y]] }] },
+    /* ===== 🆕 2026-12-07 새 5라인 (콩) — 해적 · 닌자 · 탐험가 · 요정 · 마녀 ===== */
+    pirate: { icon: "⚓", names: ["견습 선원", "수습 해적", "해적", "일등 항해사", "해적 선장", "전설의 해적왕"], st: [
+      { top: "#D9C7A0", trim: "#8A6A3B", pants: "#6B5A3A", hair: "#3A2A1A", item: "stick" },
+      { top: "#EFEBDD", trim: "#378ADD", pants: "#3C4A78", hair: "#3A2A1A", hat: "band", hc: "#C8423A", item: "shortsword" },
+      { top: "#C8423A", trim: "#3B2F2F", pants: "#3C4A78", hair: "#3A2A1A", hat: "tricorn", hc: "#3B3B46", ha: "#FFFFFF", patch: 1, item: "cutlass" },
+      { top: "#2E4F9E", trim: GOLD, pants: "#26356E", hair: "#3A2A1A", armor: 1, pad: GOLD, emb: GOLD, scarf: "#C8423A", hat: "tricorn", hc: "#2B2B36", ha: GOLD, patch: 1, item: "cutlass" },
+      { top: "#7A1F2B", trim: GOLD, collar: "#FFFFFF", pants: "#2B2B36", hair: "#3A2A1A", beard: "#3A2A1A", armor: 1, pad: GOLD, emb: GOLD, cape: "#2B2B36", hat: "tricorn", hc: "#2B2B36", ha: GOLD, patch: 1, item: "cutlass", bl: "#F0F6FF" },
+      { top: "#1E1E2E", trim: GOLD, collar: "#FFFFFF", pants: "#14141E", hair: "#3A2A1A", beard: "#C8CCD4", armor: 1, pad: GOLD, emb: GEM, cape: "#7A1F2B", hat: "tricorn", hc: "#1E1E2E", ha: Y, patch: 1, item: "cutlass", bl: Y, sp: [[14, 1, Y], [15, 5, Y], [1, 3, Y], [1, 8, Y]] }] },
+    ninja: { icon: "🗡️", names: ["견습 닌자", "하급 닌자", "닌자", "상급 닌자", "닌자 두령", "전설의 그림자"], st: [
+      { top: "#9AA0A8", trim: "#5A5A66", pants: "#5A5A66", hair: "#3A2A1A", hat: "band", hc: "#FFFFFF", item: "stick" },
+      { top: "#3A3F55", trim: "#5A5F78", pants: "#2B2F40", hat: "ninja", hc: "#2B2F40", ha: "#C8423A", item: "kunai" },
+      { top: "#23262F", trim: "#C8423A", pants: "#1A1C24", hat: "ninja", hc: "#23262F", ha: "#C8423A", scarf: "#C8423A", item: "kunai", shuri: 1 },
+      { top: "#23262F", trim: "#8E5BD0", pants: "#1A1C24", hat: "ninja", hc: "#1A1C24", ha: "#8E5BD0", scarf: "#8E5BD0", item: "katana", shuri: 1 },
+      { top: "#1A1C24", trim: "#8E5BD0", pants: "#14151C", hat: "ninja", hc: "#14151C", ha: "#8E5BD0", scarf: "#8E5BD0", cape: "#3A2A6A", item: "katana", bl: "#E8F0FF", shuri: 1 },
+      { top: "#14151C", trim: GOLD, pants: "#0E0F14", hat: "ninja", hc: "#0E0F14", ha: GOLD, scarf: GOLD, cape: "#5A2A8A", item: "katana", bl: "#FFFFFF", shuri: 1, sp: [[14, 1, "#D9C8FF"], [15, 5, "#D9C8FF"], [1, 3, "#D9C8FF"], [1, 8, "#D9C8FF"]] }] },
+    explorer: { icon: "🧭", names: ["견습 탐험가", "수련 탐험가", "탐험가", "베테랑 탐험가", "대탐험가", "전설의 탐험가"], st: [
+      { top: "#C9B27C", trim: "#8A7A4A", pants: "#6B5A3A", hair: "#8A5A2B", item: "stick" },
+      { top: "#C8A860", trim: "#6B4A2A", pants: "#6B5A3A", hair: "#8A5A2B", hat: "fedora", hc: "#B8935A", ha: "#6B4A2A", pack: "#8A5A2B", item: "stick" },
+      { top: "#8FA85A", trim: "#6B4A2A", pants: "#6B5A3A", hair: "#8A5A2B", hat: "fedora", hc: "#B8935A", ha: "#C8423A", pack: "#8A5A2B", item: "torch" },
+      { top: "#7A9A4A", trim: "#6B4A2A", pants: "#4A4A6A", hair: "#8A5A2B", hat: "fedora", hc: "#A07A40", ha: "#6B4A2A", gog: 1, scarf: "#C8423A", pack: "#5A4A3A", item: "pickaxe" },
+      { top: "#6B8A4A", trim: GOLD, pants: "#4A4A6A", hair: "#8A5A2B", armor: 1, pad: "#C8A860", emb: GOLD, hat: "fedora", hc: "#8A6A3A", ha: GOLD, gog: 1, cape: "#8A5A2B", pack: "#5A4A3A", item: "torch", flame: "#FFB84A" },
+      { top: "#C8943A", trim: Y, pants: "#6B5A3A", hair: "#8A5A2B", armor: 1, pad: Y, emb: GEM, hat: "fedora", hc: "#8A5A2B", ha: GOLD, gog: 1, cape: "#C8423A", pack: "#5A4A3A", item: "torch", flame: "#7EE0F0", sp: [[14, 8, Y], [1, 4, Y], [14, 12, Y], [2, 1, Y]] }] },
+    fairy: { icon: "🌸", names: ["새싹 요정", "꽃잎 요정", "숲의 요정", "빛의 요정", "요정 여왕", "전설의 요정"], st: [
+      { top: "#8FD9A0", trim: "#5AAE7A", robe: 1, hair: "#9AD86A", wings: "#CFEFD8", wsz: 0 },
+      { top: "#F4A6C0", trim: "#FFFFFF", robe: 1, hair: "#F7C873", hat: "flora", hc: "#F4A6C0", ha: "#FFE680", wings: "#E8D4F8", wsz: 1, item: "wand", orb: "#F4A6C0" },
+      { top: "#5AAE7A", trim: "#F4C0D1", robe: 1, hair: "#8A5A2B", hat: "flora", hc: "#F4A6C0", ha: "#FFE680", wings: "#CFEFF8", wsz: 1, item: "starwand", orb: Y },
+      { top: "#9AC8F0", trim: "#FFFFFF", robe: 1, hair: "#F2E6A0", hat: "flora", hc: "#7EE0F0", ha: "#FFFFFF", wings: "#BFE4FF", wsz: 2, item: "starwand", orb: "#FFFFFF" },
+      { top: "#C58BE8", trim: GOLD, robe: 1, hair: "#F4C0D1", hat: "circ", wings: "#E8C8F8", wsz: 2, item: "starwand", orb: Y },
+      { top: "#FFF3D6", trim: GOLD, robe: 1, hair: "#FFE9A8", hat: "crownL", wings: "#FFFFFF", wsz: 2, item: "starwand", orb: "#FFE680", sp: [[14, 0, Y], [15, 3, Y], [1, 2, Y], [0, 9, Y], [15, 11, Y]] }] },
+    witch: { icon: "🌙", names: ["견습 마녀", "수습 마녀", "마녀", "숲의 마녀", "대마녀", "전설의 마녀"], st: [
+      { top: "#5A4A7A", trim: "#8A7AB8", robe: 1, hair: "#2A1F3A", long: 1, item: "stick" },
+      { top: "#5A3A8A", trim: "#B58AE8", robe: 1, hair: "#2A1F3A", long: 1, hat: "witch", hc: "#3A2A5A", ha: "#B58AE8", item: "wand", orb: "#E8A0F0" },
+      { top: "#3A2A6A", trim: "#E8A0F0", robe: 1, hair: "#2A1F3A", long: 1, hat: "witch", hc: "#2E2252", ha: "#E8A0F0", item: "broom" },
+      { top: "#2E2252", trim: "#7EE0A0", robe: 1, hair: "#2A1F3A", long: 1, hat: "witch", hc: "#241A44", ha: "#7EE0A0", cape: "#4A2A6A", item: "potion", orb: "#7EE0A0" },
+      { top: "#1E1A3A", trim: GOLD, robe: 1, hair: "#C0C0D8", long: 1, hat: "witch", hc: "#1E1A3A", ha: GOLD, cape: "#5A2A8A", item: "broom", stars: 1 },
+      { top: "#14102E", trim: GOLD, robe: 1, hair: "#EFEFF5", long: 1, hat: "witch", hc: "#14102E", ha: Y, cape: "#7B3FD8", item: "broom", stars: 1, sp: [[14, 0, Y], [15, 4, Y], [1, 2, Y], [1, 8, Y]] }] }
   };
-  /* 시작할 때 뽑는 6라인 (왕족은 왕자/공주를 다시 랜덤) */
-  const PICKS = ["royal", "hero", "mage", "knight", "priest", "folk"];
+  /* 시작할 때 뽑는 11라인 (왕족은 왕자/공주를 다시 랜덤) — 해적·닌자·탐험가·요정·마녀는 2026-12-07 추가 */
+  const PICKS = ["royal", "hero", "mage", "knight", "priest", "folk", "pirate", "ninja", "explorer", "fairy", "witch"];
   const randomLine = (doneKeys) => {
     /* doneKeys = 만렙을 찍어 도감에 완성으로 올린 라인들 — 그건 빼고 뽑습니다 (다 찍었으면 전부 중에서 다시) */
     let pool = PICKS.filter(x => !(doneKeys && doneKeys[x]));
@@ -161,6 +197,13 @@
     const R = (x, y, w, h, c) => { for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) P(x + i, y + j, c); };
     const skin = o.skin || "#F5CBA7", hair = o.hair || "#5A3A1A", top = o.top || "#888", trim = o.trim || "#555", eye = "#2C2C2A";
     if (o.cape) { R(4, 9, 8, 6, o.cape); R(3, 11, 10, 3, o.cape); }
+    if (o.wings) {   // 🧚 요정 날개 (나비·잎사귀 모양 — 새 모양 아님)
+      const w = o.wings, wz = o.wsz == null ? 1 : o.wsz;
+      if (wz === 0) { R(2, 7, 2, 3, w); R(12, 7, 2, 3, w); }
+      else { R(1, 5, 3, 3, w); R(12, 5, 3, 3, w); R(2, 8, 2, 3, w); R(12, 8, 2, 3, w); P(2, 6, "#FFFFFF"); P(13, 6, "#FFFFFF"); }
+      if (wz >= 2) { R(1, 4, 2, 1, w); R(13, 4, 2, 1, w); R(3, 11, 1, 2, w); R(12, 11, 1, 2, w); }
+    }
+    if (o.pack) R(2, 9, 3, 4, o.pack);
     if (o.long) { R(4, 5, 1, 4, hair); R(11, 5, 1, 4, hair); }
     if (o.robe) { R(4, 13, 8, 2, top); R(5, 14, 6, 1, trim); }
     else { R(6, 13, 2, 1, o.pants || "#444"); R(8, 13, 2, 1, o.pants || "#444"); R(5, 14, 3, 1, o.boots || BR); R(8, 14, 3, 1, o.boots || BR); }
@@ -174,6 +217,8 @@
     if (o.ko) { [[5, 5], [7, 5], [6, 6], [5, 7], [7, 7], [8, 5], [10, 5], [9, 6], [8, 7], [10, 7]].forEach(p => P(p[0], p[1], eye)); }
     else { P(6, 6, eye); P(9, 6, eye); P(6, 7, "#F0A08A"); P(9, 7, "#F0A08A"); }
     P(7, 8, "#B5705A"); P(8, 8, "#B5705A");
+    if (o.patch) { R(9, 5, 2, 2, "#1E1E24"); P(8, 4, "#1E1E24"); }
+    if (o.gog) { R(5, 4, 6, 1, "#6B4A2A"); P(6, 4, "#7EE0F0"); P(9, 4, "#7EE0F0"); }
     if (o.beard) { R(6, 8, 4, 1, o.beard); R(7, 9, 2, 1, o.beard); }
     if (o.stars) { P(6, 10, "#FFE680"); P(9, 11, "#FFE680"); P(8, 13, "#FFE680"); }
     const h = o.hat, c1 = o.hc, c2 = o.ha;
@@ -187,10 +232,24 @@
     if (h === "hood") { R(4, 2, 8, 2, c1); R(4, 4, 1, 4, c1); R(11, 4, 1, 4, c1); }
     if (h === "mitre") { R(7, 1, 2, 1, c1); R(6, 2, 4, 1, c1); R(5, 3, 6, 1, c1); P(7, 2, c2); P(8, 2, c2); P(7, 3, c2); P(8, 3, c2); }
     if (h === "band") { R(5, 4, 6, 1, c1); P(11, 4, c1); P(12, 5, c1); }
+    if (h === "tricorn") { R(3, 3, 10, 1, c1); R(5, 2, 6, 1, c1); P(3, 2, c1); P(12, 2, c1); if (c2) { P(7, 2, c2); P(8, 2, c2); } }
+    if (h === "ninja") { R(4, 2, 8, 2, c1); R(4, 4, 1, 5, c1); R(11, 4, 1, 5, c1); R(5, 7, 6, 2, c1); if (c2) { R(5, 4, 6, 1, c2); P(11, 4, c2); P(12, 5, c2); } }
+    if (h === "fedora") { R(6, 1, 4, 1, c1); R(5, 2, 6, 1, c2 || c1); R(3, 3, 10, 1, c1); }
+    if (h === "flora") { R(5, 2, 6, 1, "#5AAE7A"); P(5, 1, c1); P(7, 1, c2); P(8, 1, c2); P(10, 1, c1); }
+    if (h === "witch") { R(3, 3, 10, 1, c1); R(5, 2, 6, 1, c1); R(6, 1, 4, 1, c1); R(7, 0, 2, 1, c1); P(9, 0, c1); if (c2) R(5, 2, 6, 1, c2); }
     if (h === "wheat") { [[5, 2], [6, 1], [7, 2], [8, 2], [9, 1], [10, 2]].forEach(p => P(p[0], p[1], GOLD)); }
     if (h === "halo") { [[5, 2], [6, 1], [7, 1], [8, 1], [9, 1], [10, 2]].forEach(p => sp.push([p[0], p[1], "#FFE680"])); }
     const it = o.item, bl = o.bl || "#D8DCE4";
     if (it === "stick") R(12, 7, 1, 6, BR);
+    if (it === "cutlass") { R(12, 4, 1, 6, bl); P(13, 3, bl); P(13, 4, bl); R(11, 10, 3, 1, GOLD); R(12, 11, 1, 2, BR); }
+    if (it === "katana") { R(12, 2, 1, 9, bl); R(11, 11, 3, 1, "#2B2B2B"); R(12, 12, 1, 2, "#7A1F2B"); }
+    if (it === "kunai") { R(12, 8, 1, 3, bl); R(11, 11, 3, 1, "#2B2B2B"); P(12, 12, "#C8423A"); }
+    if (it === "torch") { R(12, 7, 1, 6, BR); R(11, 4, 3, 3, o.flame || "#FF9B2E"); P(12, 3, "#FFD65C"); P(12, 5, "#FFD65C"); }
+    if (it === "pickaxe") { R(12, 5, 1, 8, BR); R(10, 4, 5, 1, "#9A9A96"); P(10, 5, "#9A9A96"); P(14, 5, "#9A9A96"); }
+    if (it === "starwand") { const st = o.orb || Y; R(12, 7, 1, 6, "#C8A0E8"); P(12, 3, st); P(11, 4, st); P(12, 4, st); P(13, 4, st); P(12, 5, st); }
+    if (it === "broom") { R(12, 3, 1, 9, BR); R(11, 11, 3, 3, "#C9A15A"); R(11, 11, 3, 1, "#8A5A2B"); }
+    if (it === "potion") { R(11, 9, 3, 3, o.orb || "#7EE0A0"); P(12, 8, "#D9D9D9"); P(12, 7, BR); }
+    if (o.shuri) { P(2, 10, "#C8CCD4"); P(1, 11, "#C8CCD4"); P(3, 11, "#C8CCD4"); P(2, 12, "#C8CCD4"); P(2, 11, "#6B6B76"); }
     if (it === "sword") { R(12, 3, 1, 7, bl); P(12, 2, "#F1F3F7"); R(11, 10, 3, 1, GOLD); R(12, 11, 1, 2, BR); }
     if (it === "shortsword") { R(12, 6, 1, 4, bl); R(11, 10, 3, 1, GOLD); R(12, 11, 1, 2, BR); }
     if (it === "staff") { R(12, 3, 1, 11, BR); if (o.orb) R(12, 1, 2, 2, o.orb); else P(12, 2, BR); }
@@ -410,7 +469,7 @@
     const dex = Object.assign({}, st.dex || {});
     const v = (_st && !st.gone) ? view() : null;
     if (v) { const k = sceneOf(st.ln); const c = dex[k] || {}; if ((c.b || 0) < v.lvl) dex[k] = { b: v.lvl, ln: st.ln }; else if (!c.ln) dex[k] = { b: c.b, ln: st.ln }; }
-    const names = { royal: "왕족", hero: "용사", mage: "마법사", knight: "기사", priest: "사제", folk: "백성" };
+    const names = { royal: "왕족", hero: "용사", mage: "마법사", knight: "기사", priest: "사제", folk: "백성", pirate: "해적", ninja: "닌자", explorer: "탐험가", fairy: "요정", witch: "마녀" };
     const metN = PICKS.filter(k => dex[k]).length, doneN = PICKS.filter(k => (dex[k] || {}).b >= MAXLV).length;
     /* ① 지금 키우는 영웅 — 6단계 변신 */
     let cur = "";
@@ -516,12 +575,41 @@
       A: sprite(["..ooo..", ".oYYYo.", "oYYYYYo", "oYYYYYo", "oYYYYYo", ".oYYYo.", "..ooo.."], { Y: "#FFE27A", o: "#FFC845" }, "top:8px;right:8px"),
       B: sprite(["...rrrr...", "..rrrrrr..", ".rrrrrrrr.", "rrrrrrrrrr", ".ssssssss.", ".swwsssdd.", ".swwsssdd.", ".ssssssss."], { r: "#B5593A", s: "#E7D2A6", w: "#8FC4E3", d: "#7A4A28" }, "left:3px;bottom:var(--gh)"),
       C: sprite([".y..y..y.", "yyy.yyyyy", ".y..y..y.", ".s..s..s.", ".s..s..s.", ".s..s..s."], { y: "#F2C94C", s: "#C99A2E" }, "right:6px;bottom:var(--gh)")
+    },
+    /* ===== 🆕 새 5라인 배경 (2026-12-07) ===== */
+    pirate: {
+      A: sprite(["...bw...", "...bww..", "...bwww.", "...bwwww", "...b....", "hhhhhhhh", ".hhhhhh."], { b: "#7A4A28", w: "#FFFFFF", h: "#8A5A2B" }, "top:11px;left:7px"),
+      B: sprite([".gg..gg.", "gggggggg", ".gg..gg.", "...tt...", "...t....", "...tt...", "...t....", "...t...."], { g: "#3F9A3F", t: "#7A4A28" }, "right:6px;bottom:var(--gh)"),
+      C: sprite([".bbbbbb.", "bbbbbbbb", "yyyyyyyy", "bbbyybbb", "bbbbbbbb"], { b: "#8A5A2B", y: "#F2C94C" }, "left:9px;bottom:var(--gh)")
+    },
+    ninja: {
+      A: sprite(["..yyy..", ".yyyyy.", "yyyyyyy", "yyyyyyy", "yyyyyyy", ".yyyyy.", "..yyy.."], { y: "#F5F0C8" }, "top:9px;right:10px"),
+      B: sprite(["..l...l.", ".l.l.l.l", "..s...s.", "..S...S.", "..s...s.", "..s...s.", "..S...S.", "..s...s.", "..s...s.", "..S...S."], { l: "#5FAE5F", s: "#3F8F5A", S: "#2F6F45" }, "left:6px;bottom:var(--gh)"),
+      C: sprite([".gggg.", "gggggg", "..yy..", ".gyyg.", "..yy..", "..gg..", ".gggg."], { g: "#8A8A96", y: "#FFD65C" }, "right:7px;bottom:var(--gh)")
+    },
+    explorer: {
+      A: sprite(["..ooo..", ".oYYYo.", "oYYYYYo", "oYYYYYo", "oYYYYYo", ".oYYYo.", "..ooo.."], { Y: "#FFE27A", o: "#FFB02E" }, "top:8px;right:8px"),
+      B: sprite(["....pd....", "...pppd...", "..ppppdd..", ".pppppddd.", "pppppppddd"], { p: "#E8C872", d: "#B8923E" }, "left:5px;bottom:var(--gh)"),
+      C: sprite(["..gg..", "g.gg..", "g.gg.g", "gggg.g", ".gggg.", "..gg..", "..gg..", "..gg.."], { g: "#4F9A4F" }, "right:8px;bottom:var(--gh)")
+    },
+    fairy: {
+      A: sprite([".rrrrr.", "rrwrrwr", "rrrrrrr", "..sss..", "..sss..", "..sss.."], { r: "#E2506A", w: "#FFFFFF", s: "#F1E4C8" }, "left:7px;bottom:var(--gh)"),
+      B: sprite(["..p.....c..", ".ppp...ccc.", "..p..y...c.", "..g.yyy.g..", "..g..y..g..", "..g..g..g.."], { p: "#F28BA8", c: "#7EC8F0", y: "#FFE680", g: "#4F9A4F" }, "right:6px;bottom:var(--gh)"),
+      C: sprite(["..rrrrrrrr..", ".roooooooor.", "royyyyyyyyor", "royg....gyor", "roy......yor", "ro........or", "r..........r"], { r: "#F28BA8", o: "#FFB86B", y: "#FFE680", g: "#9AD88A" }, "top:9px;right:6px")
+    },
+    witch: {
+      A: sprite(["..g..g..", ".g..g...", "kkkkkkkk", "kggggggk", ".kkkkkk.", ".kkkkkk.", "..k..k.."], { k: "#3A3A46", g: "#7EE05A" }, "left:7px;bottom:var(--gh)"),
+      B: sprite(["...s...", ".ooooo.", "ooooooo", "oyooyoo", "ooooooo", ".ooyoo.", "..ooo.."], { o: "#F28A2E", y: "#FFD65C", s: "#4F8A3A" }, "right:8px;bottom:var(--gh)"),
+      C: sprite(["..yyy..", ".yyyyy.", "yyyyyyy", "yyyyyyy", "yyyyyyy", ".yyyyy.", "..yyy.."], { y: "#FFD6E8" }, "top:10px;right:9px")
     }
   };
   const SC_STYLE = {   // 바탕색·땅 (CSS 변수로 넘겨 styles.css 가 칠합니다)
     royal: ["#F6DDE8", "#C0394B", "#EDB84C"], hero: ["#9CD6F7", "#5FA845", "#8CCB62"],
     mage: ["#2B2A5C", "#3A3768", "#5A4FA8"], knight: ["#8D8D9B", "#5C5C68", "#4A4A55"],
-    priest: ["#FFF1D2", "#E6D2A2", "#D2BC88"], folk: ["#C4E6F3", "#E9C35A", "#D9AE3E"]
+    priest: ["#FFF1D2", "#E6D2A2", "#D2BC88"], folk: ["#C4E6F3", "#E9C35A", "#D9AE3E"],
+    pirate: ["#A8DCF0", "#E9D49A", "#C8B070"], ninja: ["#1E2236", "#2E3350", "#4A5280"],
+    explorer: ["#CFEAF5", "#D9B86A", "#E8CE86"], fairy: ["#E8D8F8", "#9AD88A", "#C8F0A8"],
+    witch: ["#5A3A6E", "#2E2A3A", "#7B5A9A"]
   };
   const sceneOf = (ln) => (ln === "prince" || ln === "princess") ? "royal" : (SC[ln] ? ln : "hero");
   function bgHtml(ln, lvl) {
@@ -712,7 +800,7 @@
         <p class="pet-man-h">💤 쉬면 어떻게 돼요?</p>
         <p>점수를 못 받은 지 <b>${HUNGRY_AT}일</b> → 배고파요 (HP가 줄어요)<br><b>${SICK_AT}일</b> → 쓰러져요<br><b>${RUN_AT}일</b> → 모험을 떠나요 (점수는 0부터 새로, 최고 레벨 기록은 남아요)<br>글을 쓰면 그날 바로 기운을 차려요!</p>
         <p class="pet-man-h">🎲 처음 시작할 때</p>
-        <p>왕족(왕자·공주) · 용사 · 마법사 · 기사 · 사제 · 백성 중 한 라인이 <b>랜덤</b>으로 정해져요.</p>
+        <p>왕족(왕자·공주) · 용사 · 마법사 · 기사 · 사제 · 백성 · 해적 · 닌자 · 탐험가 · 요정 · 마녀 중 한 라인이 <b>랜덤</b>으로 정해져요.</p>
         <p class="pet-man-note">내 캐릭터 카드는 나만 볼 수 있어요. 승급 소식만 채팅창에 떠요.</p>
         <div class="npop-btns"><button type="button" class="hello-ok pet-man-ok">알겠어요</button></div>
       </div>`;
