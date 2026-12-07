@@ -755,6 +755,23 @@
       return;
     }
 
+    // 🎮 my hero 승급 알림 (script_pet.js) — 캐릭터 모습(픽셀 그림)과 함께
+    if (data.type === "pet") {
+      _maybeRenderDateDivider(box, data.time || Date.now());
+      const heroImg = (window.heroSvg && data.ln) ? window.heroSvg(data.ln, data.stg || 0, "ok") : "";
+      box.insertAdjacentHTML("beforeend", `
+        <div class="declaration-msg pet-msg-card">
+          <span class="declaration-icon pet-chat-sprite" style="line-height:1;">${heroImg || escapeHtml(data.pet || "🎮")}</span>
+          <div class="declaration-body">
+            <div class="declaration-nick">${escapeHtml(data.user || "")}</div>
+            <div class="declaration-text">${escapeHtml(data.msg || "")}</div>
+          </div>
+        </div>
+      `);
+      lastRendered = { ...lastRendered, user: null, ts: Number(data.time || Date.now()), msg: "" };
+      return;
+    }
+
     // 선언 메시지
     if (data.type === "declaration") {
       _maybeRenderDateDivider(box, data.time || Date.now());

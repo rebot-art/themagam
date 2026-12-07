@@ -1,0 +1,425 @@
+/* TheMagam © 링가링 · 무단 복제·재배포 금지 */
+/* =====================================================================
+   script_pet.js — 🎮 my hero · 방치형 캐릭터 키우기 (2026-12-07 — 콩 요청, 혼자 방 먼저)
+   ---------------------------------------------------------------------
+   [무엇인가]
+   게임 캐릭터를 키우는 방치형 육성. 따로 눌러서 밥을 주는 게 아니라, **글 쓴 만큼 저절로 크는** 캐릭터예요.
+   아래 알약 줄 🍅 Pomodoro 와 🗂️ 나의 작업 사이의 [🎮 my hero] 알약을 누르면 **내 카드 오른쪽에 캐릭터 카드**가 켜지고, 다시 누르면 꺼집니다.
+
+   [콩이 정한 것]
+     · 먹이(=코인) = 작업 시간 · 글자수 · 뽀모도로 완료 · 출석(접속)  (네 가지 모두)
+     · 각자 키웁니다 (남의 캐릭터를 구경하는 건 없음)
+     · 특정 레벨(MILESTONES)에 닿으면 **채팅 창에 캐릭터 모습과 함께** 승급을 알립니다
+     · 방치하면 배고프다(HP 감소) → 쓰러진다 → 모험을 떠난다(도망)
+     · 그림 = 픽셀 아트 (코드로 그립니다 — LINES 표). ★ 새(鳥) 모양은 쓰지 않습니다 (콩이 무서워함)
+     · 시작할 때 6라인 중 하나가 랜덤: 왕족(왕자·공주 랜덤) · 용사 · 마법사 · 기사 · 사제 · 백성
+     · 승급 레벨 = 1 / 3 / 6 / 10 / 15 / 25 (STAGE_AT)
+
+   [어떻게 크나 — 새로 기록하는 것은 없습니다]
+   이미 쌓이는 기록을 **읽어서** 점수로 바꿉니다. (하루 점수 = 아래 FOOD)
+       작업  worktime/{날}/{닉}           분 → 6분에 1점, 하루 5시간(300분)까지
+       글자  wordlog/{날}/{닉}/total      200자에 1점, 하루 6000자까지
+       뽀모  users/{닉}/pomoSessions/{날}.count   1개 3점, 하루 12개까지
+       출석  attendance/{날}/{닉}         있으면 5점
+   ★ 상한이 있어서 밤새 켜 두거나 도배해도 점수가 무한히 오르지 않습니다.
+   ★ 하루가 **끝난 뒤**에 접어서 xp 에 더하고, 오늘 것은 화면에서만 실시간으로 얹어 보여줍니다.
+
+   [저장]
+   users/{닉}/pet = { ln, born, xp, sync, fed, ann, best, runs, gone, at }
+     ln   = 라인(prince/princess/hero/mage/knight/priest/folk) — 시작할 때 한 번 정해짐
+     xp   = 어제까지 접은 점수 · sync = 마지막으로 접은 날 · fed = 마지막으로 점수를 얻은 날
+     ann  = 승급 알림을 낸 가장 높은 레벨 · gone = 모험을 떠났는지
+   ★ 보안규칙: users/$nick 은 **본인만** 읽고 씁니다 → 규칙을 고치지 않습니다.
+   ★ 읽는 양: 하루 치 4곳. 접속하고 몇 초 뒤 한 번, 이후 10분마다.
+   ===================================================================== */
+(function () {
+  "use strict";
+
+  /* 🧘 혼자 방(?solo=1)에서만 — 본방에는 콩이 허락할 때 켭니다 (PET_MAIN = true) */
+  const PET_MAIN = false;
+  if (!window.SOLO && !PET_MAIN) return;
+
+  /* ---------- 조절 칸 (숫자만 바꾸면 됩니다) ---------- */
+  const FOOD = {
+    workMinPerPt: 6,  workDayCapMin: 300,    // 작업
+    charPerPt: 200,   charDayCap: 6000,      // 글자
+    pomoPt: 3,        pomoDayCap: 12,        // 뽀모
+    attendPt: 5                              // 출석
+  };
+  const HUNGRY_AT = 2;   // 마지막으로 먹은 지 N일 → 배고픔
+  const SICK_AT   = 4;   //                      → 쓰러짐
+  const RUN_AT    = 7;   // 점수 없는 날이 이어져 마지막 먹은 날로부터 N일 → 모험을 떠남
+  const LOOKBACK  = 45;  // 오래 비웠어도 최대 이만큼만 거슬러 읽음
+  const XP_UNIT   = 30;  // 레벨 L 에 닿는 누적 xp = XP_UNIT × (L-1)²
+  const STAGE_AT  = [1, 3, 6, 10, 15, 25];   // 승급(모습이 바뀌는) 레벨
+  const HP_BY_GAP = [10, 10, 6, 4, 2, 1, 1]; // 며칠 굶었나 → HP (칸 수 10)
+  /* 채팅에 알리는 레벨 */
+  const MILESTONES = [3, 6, 10, 15, 20, 25, 30, 40, 50, 75, 100];
+
+  /* ---------- 🎨 픽셀 캐릭터 (16×16, 코드로 그림) ----------
+     LINES[라인].st[단계] = 옷·소품 설명표. build() 가 칸을 채우고 테두리를 둘러 <svg> 로 냅니다.
+     새 모양 금지(콩이 무서워함) — 사람·식물형 캐릭터만. */
+  const OL = "#3B2F2F", GOLD = "#EFB93A", GEM = "#E24B4A", BR = "#8A5A2B", Y = "#FFF3A0";
+  const LINES = {
+    prince: { icon: "👑", names: ["시종", "어린 왕자", "왕자", "황태자", "왕", "대왕"], st: [
+      { top: "#C9B27C", trim: "#8A7A4A", pants: "#6B5A3A", hair: "#8A5A2B" },
+      { top: "#4A78C8", trim: GOLD, pants: "#3C4A78", hair: "#E0A030", hat: "circ" },
+      { top: "#4A78C8", trim: GOLD, pants: "#3C4A78", hair: "#E0A030", hat: "circ", cape: "#C8423A" },
+      { top: "#2E4F9E", trim: GOLD, pants: "#26356E", hair: "#E0A030", hat: "crownS", cape: "#C8423A", item: "scepter" },
+      { top: "#B02A37", trim: GOLD, collar: "#FFFFFF", pants: "#7A1F2B", hair: "#E0A030", hat: "crownL", cape: "#6A1B9A", item: "scepter" },
+      { top: GOLD, trim: "#B02A37", collar: "#FFFFFF", pants: "#C8943A", hair: "#E0A030", hat: "crownL", cape: "#B02A37", item: "scepter", sp: [[1, 3, Y], [14, 7, Y], [2, 8, Y]] }] },
+    princess: { icon: "👑", names: ["시종", "어린 공주", "공주", "왕세녀", "여왕", "대여왕"], st: [
+      { top: "#C9B27C", trim: "#8A7A4A", robe: 1, hair: "#D9893A", long: 1 },
+      { top: "#F4A6C0", trim: GOLD, robe: 1, hair: "#E6A24A", long: 1, hat: "circ" },
+      { top: "#E96A9A", trim: GOLD, robe: 1, hair: "#E6A24A", long: 1, hat: "circ", cape: "#F4C0D1" },
+      { top: "#8E5BD0", trim: GOLD, robe: 1, hair: "#E6A24A", long: 1, hat: "crownS", cape: "#F4A6C0", item: "scepter" },
+      { top: "#C2185B", trim: GOLD, collar: "#FFFFFF", robe: 1, hair: "#E6A24A", long: 1, hat: "crownL", cape: "#6A1B9A", item: "scepter" },
+      { top: GOLD, trim: "#C2185B", collar: "#FFFFFF", robe: 1, hair: "#E6A24A", long: 1, hat: "crownL", cape: "#B02A37", item: "scepter", sp: [[1, 3, Y], [14, 7, Y], [2, 8, Y]] }] },
+    hero: { icon: "⚔️", names: ["견습 용사", "수련생", "모험가", "용사", "영웅", "전설의 용사"], st: [
+      { top: "#8FBF6A", trim: "#6B4A2A", pants: "#6B5A3A", item: "stick" },
+      { top: "#4A9E5C", trim: "#6B4A2A", pants: "#4A4A6A", hat: "band", hc: "#E24B4A", item: "shortsword" },
+      { top: "#3D8F6A", trim: "#6B4A2A", pants: "#4A4A6A", scarf: "#E24B4A", hat: "band", hc: "#E24B4A", item: "sword" },
+      { top: "#6A8FC8", trim: GOLD, pants: "#3C4A78", armor: 1, pad: "#9AB5E0", emb: GOLD, hat: "band", hc: GOLD, item: "sword", shield: ["#3A6FD8", GOLD] },
+      { top: "#9AA7B8", trim: GOLD, pants: "#4A5568", armor: 1, pad: "#C8D2E0", emb: "#3A6FD8", cape: "#3A6FD8", hat: "band", hc: "#3A6FD8", item: "sword", shield: ["#3A6FD8", GOLD] },
+      { top: GOLD, trim: Y, pants: "#C8943A", armor: 1, pad: Y, emb: GEM, cape: "#2E4FD8", hat: "band", hc: Y, item: "sword", bl: Y, shield: [GEM, GOLD], sp: [[14, 1, Y], [14, 4, Y], [15, 7, Y], [1, 5, Y]] }] },
+    mage: { icon: "🔮", names: ["견습 마법사", "수련 마법사", "마법사", "현자", "대마법사", "전설의 마법사"], st: [
+      { top: "#9A8AD8", trim: "#6A4FB8", pants: "#5A4A8A", hair: "#6A4A2A", item: "wand" },
+      { top: "#7B63C8", trim: "#B5A5F0", robe: 1, hair: "#6A4A2A", hat: "pointy", hc: "#7B63C8", ha: "#B5A5F0", item: "wand" },
+      { top: "#6A4FB8", trim: GOLD, robe: 1, hair: "#6A4A2A", hat: "pointy", hc: "#6A4FB8", ha: GOLD, item: "staff", orb: "#7EE0F0" },
+      { top: "#4A3A9A", trim: GOLD, robe: 1, hair: "#C0C0D8", hat: "pointy", hc: "#4A3A9A", ha: GOLD, item: "staff", orb: "#F4C0D1" },
+      { top: "#2E2A7A", trim: GOLD, robe: 1, hair: "#EFEFF5", beard: "#EFEFF5", hat: "pointy", hc: "#2E2A7A", ha: GOLD, item: "staff", orb: "#F4C0D1", stars: 1 },
+      { top: "#1E1A5A", trim: GOLD, robe: 1, hair: "#EFEFF5", beard: "#EFEFF5", cape: "#7B3FD8", hat: "pointy", hc: "#1E1A5A", ha: GOLD, item: "staff", orb: Y, stars: 1, sp: [[14, 0, Y], [15, 3, Y], [2, 4, Y], [1, 9, Y]] }] },
+    knight: { icon: "🛡️", names: ["견습 기사", "수련 기사", "기사", "근위기사", "은빛 기사", "황금 기사"], st: [
+      { top: "#B4B2A9", trim: "#7A6A4A", pants: "#6B5A3A", hat: "helm", hc: "#B4B2A9", item: "stick" },
+      { top: "#B4B2A9", trim: "#7A6A4A", pants: "#5A5A66", armor: 1, pad: "#D0D0CA", emb: "#7A6A4A", hat: "helm", hc: "#B4B2A9", item: "shortsword", shield: ["#8A5A2B", "#B4B2A9"] },
+      { top: "#B4B2A9", trim: "#5A5A66", pants: "#5A5A66", armor: 1, pad: "#D0D0CA", emb: "#378ADD", hat: "helm", hc: "#B4B2A9", plume: GEM, item: "sword", shield: ["#378ADD", "#F1EFE8"] },
+      { top: "#C8CCD4", trim: GOLD, pants: "#5A5A66", armor: 1, pad: "#E8D080", emb: GOLD, cape: "#B02A37", hat: "helm", hc: "#C8CCD4", plume: "#B02A37", item: "sword", shield: ["#B02A37", GOLD] },
+      { top: "#E4E8EE", trim: "#378ADD", pants: "#7A8494", armor: 1, pad: "#FFFFFF", emb: "#378ADD", cape: "#378ADD", hat: "helm", hc: "#E4E8EE", plume: "#378ADD", item: "sword", bl: "#F0F6FF", shield: ["#378ADD", "#FFFFFF"] },
+      { top: GOLD, trim: Y, pants: "#C8943A", armor: 1, pad: Y, emb: GEM, cape: "#B02A37", hat: "helm", hc: GOLD, plume: GEM, item: "sword", bl: Y, shield: [GEM, GOLD], sp: [[14, 1, Y], [14, 4, Y], [1, 5, Y]] }] },
+    priest: { icon: "✨", names: ["견습 사제", "수련 사제", "사제", "주교", "대주교", "성자"], st: [
+      { top: "#F1EFE8", trim: "#D9C7A0", robe: 1, hair: "#6A4A2A" },
+      { top: "#F1EFE8", trim: "#D9C7A0", robe: 1, hat: "hood", hc: "#E8E4D8", item: "wand", orb: Y },
+      { top: "#FFFFFF", trim: GOLD, robe: 1, hair: "#6A4A2A", hat: "band", hc: GOLD, item: "staff", orb: Y },
+      { top: "#FFFFFF", trim: GOLD, robe: 1, hair: "#6A4A2A", hat: "mitre", hc: "#FFFFFF", ha: GOLD, item: "staff", orb: Y },
+      { top: "#FFF3D6", trim: GOLD, robe: 1, hair: "#6A4A2A", cape: "#E8B93A", hat: "mitre", hc: GOLD, ha: "#FFFFFF", item: "staff", orb: "#FFD080" },
+      { top: "#FFFFFF", trim: "#B5D4F4", robe: 1, hair: "#C8B890", cape: "#B5D4F4", hat: "halo", item: "staff", orb: "#FFFFFF", sp: [[14, 0, Y], [15, 4, Y], [2, 3, Y], [1, 8, Y]] }] },
+    folk: { icon: "🌾", names: ["마을 사람", "농부", "상인", "장인", "촌장", "마을의 영웅"], st: [
+      { top: "#D9C7A0", trim: "#8A6A3B", pants: "#8A6A3B", hair: "#3A2A1A" },
+      { top: "#6A9AC8", trim: "#8A6A3B", pants: "#8A6A3B", hair: "#3A2A1A", hat: "straw", hc: "#E6C675", item: "hoe" },
+      { top: "#C8423A", trim: "#8A5A2B", pants: "#5A4A3A", hair: "#3A2A1A", hat: "cap", hc: "#378ADD", item: "bag" },
+      { top: "#D9C7A0", trim: "#8A5A2B", apron: "#8A5A2B", pants: "#5A4A3A", hair: "#3A2A1A", hat: "band", hc: "#C8423A", item: "hammer" },
+      { top: "#8A5A2B", trim: "#D9C7A0", robe: 1, hair: "#EFEFF5", beard: "#EFEFF5", item: "staff" },
+      { top: "#5AAE7A", trim: GOLD, pants: "#3A6A4A", hair: "#3A2A1A", cape: "#C8423A", hat: "wheat", item: "goldhoe", sp: [[1, 6, "#F4A6C0"], [14, 9, "#F4A6C0"], [2, 13, Y]] }] }
+  };
+  /* 시작할 때 뽑는 6라인 (왕족은 왕자/공주를 다시 랜덤) */
+  const PICKS = ["royal", "hero", "mage", "knight", "priest", "folk"];
+  const randomLine = () => {
+    const k = PICKS[Math.floor(Math.random() * PICKS.length)];
+    return k === "royal" ? (Math.random() < 0.5 ? "prince" : "princess") : k;
+  };
+  const lineOf = (ln) => LINES[ln] || LINES.hero;
+
+  function mkGrid() { const g = []; for (let y = 0; y < 16; y++) g.push(new Array(16).fill(null)); return g; }
+  function finish(g, sp) {
+    const o = mkGrid();
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+      if (g[y][x]) o[y][x] = g[y][x];
+      else {
+        const n = (y > 0 && g[y - 1][x]) || (y < 15 && g[y + 1][x]) || (x > 0 && g[y][x - 1]) || (x < 15 && g[y][x + 1]);
+        if (n) o[y][x] = OL;
+      }
+    }
+    (sp || []).forEach(p => { if (p[0] >= 0 && p[0] < 16 && p[1] >= 0 && p[1] < 16) o[p[1]][p[0]] = p[2]; });
+    return o;
+  }
+  function toSvg(g, label) {
+    let s = "";
+    for (let y = 0; y < 16; y++) {
+      let x = 0;
+      while (x < 16) {
+        const c = g[y][x];
+        if (!c) { x++; continue; }
+        let x2 = x; while (x2 < 16 && g[y][x2] === c) x2++;
+        s += `<rect x="${x}" y="${y}" width="${x2 - x}" height="1" fill="${c}"/>`;
+        x = x2;
+      }
+    }
+    return `<svg viewBox="0 0 16 16" shape-rendering="crispEdges" role="img" aria-label="${esc(label || "캐릭터")}">${s}</svg>`;
+  }
+  function build(o) {
+    const g = mkGrid(), sp = (o.sp || []).slice();
+    const P = (x, y, c) => { if (x >= 0 && x < 16 && y >= 0 && y < 16) g[y][x] = c; };
+    const R = (x, y, w, h, c) => { for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) P(x + i, y + j, c); };
+    const skin = o.skin || "#F5CBA7", hair = o.hair || "#5A3A1A", top = o.top || "#888", trim = o.trim || "#555", eye = "#2C2C2A";
+    if (o.cape) { R(4, 9, 8, 6, o.cape); R(3, 11, 10, 3, o.cape); }
+    if (o.long) { R(4, 5, 1, 4, hair); R(11, 5, 1, 4, hair); }
+    if (o.robe) { R(4, 13, 8, 2, top); R(5, 14, 6, 1, trim); }
+    else { R(6, 13, 2, 1, o.pants || "#444"); R(8, 13, 2, 1, o.pants || "#444"); R(5, 14, 3, 1, o.boots || BR); R(8, 14, 3, 1, o.boots || BR); }
+    R(5, 9, 6, 4, top); R(4, 9, 1, 2, top); R(11, 9, 1, 2, top); P(4, 11, skin); P(11, 11, skin);
+    R(5, 12, 6, 1, trim);
+    if (o.collar) R(5, 9, 6, 1, o.collar);
+    if (o.scarf) { R(5, 9, 6, 1, o.scarf); P(10, 10, o.scarf); }
+    if (o.armor) { P(4, 9, o.pad); P(11, 9, o.pad); P(7, 10, o.emb); P(8, 10, o.emb); }
+    if (o.apron) R(6, 10, 4, 3, o.apron);
+    R(5, 3, 6, 6, skin); R(5, 3, 6, 2, hair); P(5, 5, hair); P(10, 5, hair);
+    if (o.ko) { [[5, 5], [7, 5], [6, 6], [5, 7], [7, 7], [8, 5], [10, 5], [9, 6], [8, 7], [10, 7]].forEach(p => P(p[0], p[1], eye)); }
+    else { P(6, 6, eye); P(9, 6, eye); P(6, 7, "#F0A08A"); P(9, 7, "#F0A08A"); }
+    P(7, 8, "#B5705A"); P(8, 8, "#B5705A");
+    if (o.beard) { R(6, 8, 4, 1, o.beard); R(7, 9, 2, 1, o.beard); }
+    if (o.stars) { P(6, 10, "#FFE680"); P(9, 11, "#FFE680"); P(8, 13, "#FFE680"); }
+    const h = o.hat, c1 = o.hc, c2 = o.ha;
+    if (h === "circ") { R(5, 2, 6, 1, GOLD); P(7, 2, GEM); P(8, 2, GEM); }
+    if (h === "crownS") { R(5, 2, 6, 1, GOLD); P(5, 1, GOLD); P(7, 1, GOLD); P(8, 1, GOLD); P(10, 1, GOLD); P(7, 2, GEM); P(8, 2, GEM); }
+    if (h === "crownL") { R(5, 2, 6, 1, GOLD); P(5, 1, GOLD); P(7, 1, GOLD); P(8, 1, GOLD); P(10, 1, GOLD); P(6, 2, GEM); P(9, 2, GEM); P(7, 2, "#378ADD"); P(8, 2, "#378ADD"); }
+    if (h === "pointy") { R(4, 3, 8, 1, c1); R(5, 2, 6, 1, c1); R(7, 1, 2, 1, c1); P(7, 2, c2); P(8, 2, c2); }
+    if (h === "helm") { R(5, 2, 6, 1, c1); R(4, 3, 8, 1, c1); R(4, 4, 1, 3, c1); R(11, 4, 1, 3, c1); if (o.plume) { P(7, 1, o.plume); P(8, 1, o.plume); } }
+    if (h === "straw") { R(5, 2, 6, 1, c1); R(3, 3, 10, 1, c1); P(5, 2, "#C8943A"); P(10, 2, "#C8943A"); }
+    if (h === "cap") { R(5, 2, 6, 2, c1); P(11, 3, c1); P(12, 3, c1); }
+    if (h === "hood") { R(4, 2, 8, 2, c1); R(4, 4, 1, 4, c1); R(11, 4, 1, 4, c1); }
+    if (h === "mitre") { R(7, 1, 2, 1, c1); R(6, 2, 4, 1, c1); R(5, 3, 6, 1, c1); P(7, 2, c2); P(8, 2, c2); P(7, 3, c2); P(8, 3, c2); }
+    if (h === "band") { R(5, 4, 6, 1, c1); P(11, 4, c1); P(12, 5, c1); }
+    if (h === "wheat") { [[5, 2], [6, 1], [7, 2], [8, 2], [9, 1], [10, 2]].forEach(p => P(p[0], p[1], GOLD)); }
+    if (h === "halo") { [[5, 2], [6, 1], [7, 1], [8, 1], [9, 1], [10, 2]].forEach(p => sp.push([p[0], p[1], "#FFE680"])); }
+    const it = o.item, bl = o.bl || "#D8DCE4";
+    if (it === "stick") R(12, 7, 1, 6, BR);
+    if (it === "sword") { R(12, 3, 1, 7, bl); P(12, 2, "#F1F3F7"); R(11, 10, 3, 1, GOLD); R(12, 11, 1, 2, BR); }
+    if (it === "shortsword") { R(12, 6, 1, 4, bl); R(11, 10, 3, 1, GOLD); R(12, 11, 1, 2, BR); }
+    if (it === "staff") { R(12, 3, 1, 11, BR); if (o.orb) R(12, 1, 2, 2, o.orb); else P(12, 2, BR); }
+    if (it === "wand") { R(12, 8, 1, 5, BR); P(12, 7, o.orb || "#7EE0F0"); }
+    if (it === "scepter") { R(12, 4, 1, 9, GOLD); R(12, 2, 2, 2, GEM); }
+    if (it === "hoe") { R(12, 4, 1, 9, BR); P(13, 4, "#B4B2A9"); P(13, 5, "#B4B2A9"); }
+    if (it === "goldhoe") { R(12, 4, 1, 9, GOLD); P(13, 4, Y); P(13, 5, Y); }
+    if (it === "hammer") { R(12, 7, 1, 6, BR); R(11, 5, 3, 2, "#9A9A96"); }
+    if (it === "bag") { R(2, 10, 3, 3, "#C9A15A"); R(2, 10, 3, 1, BR); }
+    if (o.shield) { R(1, 9, 3, 4, o.shield[0]); P(2, 10, o.shield[1]); P(2, 11, o.shield[1]); }
+    if (o.sweat) { sp.push([11, 4, "#85B7EB"]); sp.push([11, 5, "#85B7EB"]); }
+    let out = finish(g, sp);
+    if (o.sil) out = out.map(r => r.map(c => c ? "#9A9A96" : null));
+    return toSvg(out, o.label);
+  }
+  /* 방치 모습 — 모험을 떠난 자리 (땅에 꽂힌 검만 남음) */
+  function goneSvg() {
+    const g = mkGrid();
+    const R = (x, y, w, h, c) => { for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) g[y + j][x + i] = c; };
+    R(2, 14, 12, 1, "#97C459"); R(4, 13, 8, 1, "#B7D989");
+    R(7, 4, 2, 1, GOLD); R(7, 5, 2, 2, BR); R(5, 7, 6, 1, GOLD); R(7, 8, 2, 5, "#D8DCE4");
+    return toSvg(finish(g, [[3, 12, "#85B7EB"], [12, 12, "#85B7EB"]]), "모험을 떠난 자리");
+  }
+  /* 라인·단계·상태 → 그림.  mood: ok / hungry / sick / gone / none */
+  function heroSvg(ln, idx, mood) {
+    try {
+      if (mood === "gone") return goneSvg();
+      const L = lineOf(ln), i = Math.max(0, Math.min(5, idx | 0));
+      const o = Object.assign({}, L.st[i]);
+      o.label = L.names[i];
+      if (mood === "hungry") { o.skin = "#E8D8C0"; o.sweat = 1; }
+      if (mood === "sick") { o.skin = "#D8D8D0"; o.ko = 1; o.sp = (o.sp || []).concat([[4, 1, Y], [11, 1, Y], [8, 0, Y]]); }
+      if (mood === "none") { o.sil = 1; o.label = "아직 정해지지 않은 모험가"; }
+      return build(o);
+    } catch (e) { return ""; }
+  }
+  window.heroSvg = heroSvg;
+
+  const el = (id) => document.getElementById(id);
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
+  const nick = () => { try { return (typeof myNick === "string" && myNick) ? myNick : (window.myNick || ""); } catch (e) { return ""; } };
+  const dk = (d) => { d = d || new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+  const dayNum = (k) => { const [y, m, d] = String(k).split("-").map(Number); return Math.round(Date.UTC(y, m - 1, d) / 86400000); };
+  const addDays = (k, n) => { const [y, m, d] = k.split("-").map(Number); return dk(new Date(y, m - 1, d + n)); };
+  const diff = (a, b) => dayNum(a) - dayNum(b);
+
+  const levelOf = (xp) => Math.floor(Math.sqrt(Math.max(0, xp) / XP_UNIT)) + 1;
+  const needFor = (L) => XP_UNIT * (L - 1) * (L - 1);
+  const stageIdx = (lvl) => { let k = 0; STAGE_AT.forEach((a, i) => { if (lvl >= a) k = i; }); return k; };
+  const stageOf = (lvl, ln) => { const i = stageIdx(lvl); return { i, name: lineOf(ln).names[i] }; };
+
+  /* ---------- 하루 점수 읽기 ---------- */
+  async function foodOf(day, n) {
+    const rd = async (p) => { try { return (await db.ref(p).once("value")).val(); } catch (e) { return null; } };
+    const [wt, wl, ps, at] = await Promise.all([
+      rd(`worktime/${day}/${n}`), rd(`wordlog/${day}/${n}/total`),
+      rd(`users/${n}/pomoSessions/${day}/count`), rd(`attendance/${day}/${n}`)
+    ]);
+    const w = Math.floor(Math.min(FOOD.workDayCapMin, Math.max(0, Number(wt) || 0)) / FOOD.workMinPerPt);
+    const c = Math.floor(Math.min(FOOD.charDayCap, Math.max(0, Number(wl) || 0)) / FOOD.charPerPt);
+    const p = Math.min(FOOD.pomoDayCap, Math.max(0, Number(ps) || 0)) * FOOD.pomoPt;
+    const a = at ? FOOD.attendPt : 0;
+    return { w, c, p, a, pts: w + c + p + a };
+  }
+
+  /* ---------- 상태 ---------- */
+  let _st = null;      // users/{닉}/pet 사본
+  let _today = null;   // 오늘 점수 { w, c, p, a, pts }
+  let _busy = false;
+  let _loaded = false;
+
+  function view() {
+    const today = dk();
+    const todayPts = _today ? _today.pts : 0;
+    const st = _st;
+    if (!st) return { none: true };
+    const xp = (st.xp || 0) + (st.gone ? 0 : todayPts);
+    const lvl = levelOf(xp);
+    const fed = (!st.gone && todayPts > 0) ? today : (st.fed || st.born || today);
+    const gap = Math.max(0, diff(today, fed));
+    const mood = st.gone ? "gone" : gap >= SICK_AT ? "sick" : gap >= HUNGRY_AT ? "hungry" : "ok";
+    return { st, xp, lvl, gap, mood, stage: stageOf(lvl, st.ln), nextAt: needFor(lvl + 1), curAt: needFor(lvl), todayPts };
+  }
+
+  /* ---------- 접기·알림 ---------- */
+  async function sync() {
+    const n = nick();
+    if (!n || !window.db || _busy) return;
+    _busy = true;
+    try {
+      const ref = db.ref(`users/${n}/pet`);
+      const st = (await ref.once("value")).val();
+      _st = st || null;
+      _loaded = true;
+      if (!st) { _today = null; return; }
+      const today = dk();
+      let changed = false;
+      if (!st.ln) { st.ln = randomLine(); changed = true; }   // 옛 알(이모지 시절)은 라인을 새로 뽑아 이어갑니다
+      if (!st.gone) {
+        /* 끝난 날들을 접는다 */
+        const from = addDays(today, -LOOKBACK);
+        let d = addDays(st.sync || addDays(today, -1), 1);
+        if (d < from) d = from;
+        for (; d < today; d = addDays(d, 1)) {
+          const f = await foodOf(d, n);
+          if (f.pts > 0) { st.xp = (st.xp || 0) + f.pts; st.fed = d; }
+          else if (diff(d, st.fed || st.born || d) >= RUN_AT) { st.gone = true; st.runs = (st.runs || 0) + 1; changed = true; st.sync = d; break; }
+          st.sync = d; changed = true;
+        }
+      }
+      _today = st.gone ? null : await foodOf(today, n);
+      if (!st.gone && _today.pts > 0 && st.fed !== today) { st.fed = today; changed = true; }
+      /* 승급 알림 */
+      _st = st;
+      const v = view();
+      if (!st.gone) {
+        if (v.lvl > (st.best || 1)) { st.best = v.lvl; changed = true; }
+        const hit = MILESTONES.filter(m => m <= v.lvl && m > (st.ann || 1)).pop();
+        if (hit) {
+          st.ann = hit; changed = true;
+          announce(n, hit, st.ln);
+        }
+      }
+      if (changed) { st.at = Date.now(); await ref.set(st); }
+      _st = st;
+    } catch (e) {
+      console.warn("[hero] sync", e);
+    } finally {
+      _busy = false;
+      paint();
+    }
+  }
+
+  function announce(n, lvl, ln) {
+    try {
+      const s = stageOf(lvl, ln), L = lineOf(ln);
+      window.db.ref("messages").push({
+        type: "pet", user: n, pet: L.icon, ln, stg: s.i, lvl,
+        msg: `${n}님의 캐릭터가 Lv.${lvl} 「${s.name}」로 승급했어요!`,
+        time: Date.now()
+      });
+    } catch (e) { console.warn("[hero] announce", e); }
+  }
+
+  async function giveEgg() {
+    const n = nick();
+    if (!n || !window.db) return;
+    const today = dk(), old = _st || {};
+    const st = { ln: randomLine(), born: today, xp: 0, sync: addDays(today, -1), fed: today, ann: 1, best: old.best || 1, runs: old.runs || 0, gone: false, at: Date.now() };
+    try { await db.ref(`users/${n}/pet`).set(st); _st = st; } catch (e) { console.warn("[hero] start", e); }
+    await sync();
+  }
+
+  /* ---------- 그리기 — 🃏 내 카드 오른쪽에 붙는 캐릭터 카드 ----------
+     [콩 2026-12-07] 바텀 판(팝업)이 아니라 **프로필 카드처럼** 내 카드 바로 오른쪽에 띄웁니다
+     (크기도 기존 프로필 카드와 같게 — .user-card 그대로).
+     켜 두고 작업해도 다른 창을 가리지 않아요. 메모 카드(script_cardmemo.js)와 같은 방식 —
+     script_realtime.js 가 카드를 그릴 때 내 카드 뒤에 window.petCardHtml 이 준 카드를 한 장 더 끼웁니다.
+     ★ 알약 [🎮 my hero] 는 판을 여는 게 아니라 이 카드를 **켜고 끄는** 단추입니다 (기기에 기억). */
+  const OPEN_KEY = "petCardOpen";
+  const isOn = () => { try { return window.AppStore?.getItem(OPEN_KEY) === "1"; } catch (e) { return false; } };
+  const redraw = () => { try { window.rerenderUserCards?.(); } catch (e) {} };
+
+  function inner() {
+    const v = view();
+    if (!_loaded) return `<div class="pet-msg">불러오는 중…</div>`;
+    if (v.none) {
+      return `<div class="pet-face">${heroSvg("hero", 0, "none")}</div>
+        <div class="pet-msg">나의 영웅을 만나볼까요?<small>글 쓰면 저절로 자라요 🌱</small></div>
+        <button type="button" class="pet-btn" data-pet="egg">🎮 모험 시작</button>`;
+    }
+    if (v.mood === "gone") {
+      return `<div class="pet-face">${heroSvg(v.st.ln, 0, "gone")}</div>
+        <div class="pet-msg">모험을 떠났어요… 🥲<small>최고 Lv.${v.st.best || v.lvl} · ${v.st.runs || 1}번째 여행</small></div>
+        <button type="button" class="pet-btn" data-pet="egg">🎮 새 모험 시작</button>`;
+    }
+    const span = Math.max(1, v.nextAt - v.curAt), pct = Math.max(0, Math.min(100, Math.round((v.xp - v.curAt) / span * 100)));
+    const hp = v.mood === "ok" ? 10 : HP_BY_GAP[Math.min(v.gap, HP_BY_GAP.length - 1)];
+    const t = _today || { w: 0, c: 0, p: 0, a: 0, pts: 0 };
+    const say = {
+      ok: v.todayPts > 0 ? "오늘도 모험 중! ⚔️" : "오늘 글 쓰면 코인이 쌓여요 🪙",
+      hungry: `배고파요… HP가 줄고 있어요 (${v.gap}일째)`,
+      sick: `쓰러졌어요… (${v.gap}일째)`
+    }[v.mood];
+    const left = Math.max(0, RUN_AT - v.gap);
+    return `<div class="pet-face" aria-label="${esc(v.stage.name)}">${heroSvg(v.st.ln, v.stage.i, v.mood)}</div>
+      <div class="pet-name">Lv.${v.lvl} <b>${esc(v.stage.name)}</b></div>
+      <div class="pet-row"><span>HP</span><div class="pet-bar hp" title="HP ${hp} / 10"><i style="width:${hp * 10}%"></i></div></div>
+      <div class="pet-row"><span>EXP</span><div class="pet-bar" title="다음 레벨까지 ${v.xp - v.curAt} / ${span}"><i style="width:${pct}%"></i></div></div>
+      <div class="pet-msg">${say}${v.mood !== "ok" && left > 0 ? `<small>${left}일 안에 글 쓰면 괜찮아요</small>` : ""}</div>
+      <div class="pet-food" title="작업 ${t.w} · 글자 ${t.c} · 뽀모 ${t.p} · 출석 ${t.a}">오늘 코인 🪙 <b>+${t.pts}</b></div>`;
+  }
+
+  /* script_realtime.js 가 내 카드 뒤에 끼워 넣을 카드 — 내 것이고 켜져 있을 때만 */
+  window.petCardHtml = (u, lite) => {
+    if (!isOn() || !u || u !== nick()) return "";
+    const v = view(), mood = v.none ? "none" : v.mood;
+    return lite
+      ? `<div class="user-card lite-card pet-card pet-${mood}" data-pet-of="${esc(u)}"><div class="pet-in">${inner()}</div></div>`
+      : `<div class="user-card pet-card pet-${mood}" data-pet-of="${esc(u)}"><div class="pet-in">${inner()}</div></div>`;
+  };
+
+  function paint() { if (isOn()) redraw(); }
+
+  window.togglePetCard = () => {
+    const on = !isOn();
+    try { window.AppStore?.setItem(OPEN_KEY, on ? "1" : "0"); } catch (e) {}
+    syncPill();
+    if (on) { redraw(); sync(); } else redraw();
+  };
+  function syncPill() {
+    const b = el("dock-pill-pet");
+    if (b) { b.classList.toggle("on", isOn()); b.setAttribute("aria-pressed", isOn() ? "true" : "false"); }
+  }
+
+  /* ---------- 켜기 ---------- */
+  function bind() {
+    document.addEventListener("click", (e) => {
+      if (e.target.closest("#dock-pill-pet")) { window.togglePetCard(); return; }
+      if (e.target.closest("[data-pet='egg']")) giveEgg();
+    });
+    syncPill();
+  }
+
+  function start() {
+    bind();
+    let tries = 0;
+    const first = setInterval(() => {
+      tries++;
+      if (nick() && window.db) { clearInterval(first); sync(); }
+      else if (tries > 40) clearInterval(first);
+    }, 3000);
+    setInterval(() => { sync(); }, 10 * 60000);
+    setInterval(syncPill, 4000);   // 알약이 늦게 만들어져도 켜짐 표시를 맞춥니다
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => setTimeout(start, 0));
+  else setTimeout(start, 0);
+
+  /* 시험용 — 콘솔에서 window.PetDebug.view() 등 */
+  window.PetDebug = { view, sync, FOOD, LINES, STAGE_AT, MILESTONES, levelOf, needFor, heroSvg };
+})();

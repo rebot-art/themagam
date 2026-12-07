@@ -152,6 +152,10 @@
     /* 고리가 자리를 많이 먹어서 1.1 → 0.77 (70%). 고리 자체도 아래
        CSS 에서 줄입니다 — 판만 줄이면 안이 잘려요. */
     { id: "pomo",   label: "🍅 Pomodoro",         stay: true,  size: 0.77, move: "#pomo-block", drag: true },
+    /* [2026-12-07 콩] 🎮 my hero — 🍅 Pomodoro 와 🗂️ 나의 작업 **사이**. 판이 없습니다 —
+       누르면 **내 카드 오른쪽에 캐릭터 카드**가 켜지고 꺼집니다 (script_pet.js 의 togglePetCard).
+       ★ 혼자 방 전용(solo: true) — 본방은 콩이 허락할 때 켭니다. */
+    { id: "pet",    label: "🎮 my hero",              stay: false, size: 0, move: null, inline: true, solo: true },
     /* 글자수만 유독 높아서 카드 맨 윗줄까지 올라왔습니다. 1.45 → 1.23 (85%) */
     /* [2026-08-16] ✍️ Letters → Work Log.
        숫자만 적던 자리에 메모와 할 일 명령이 붙으면서, 이제 하는 일이

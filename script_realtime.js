@@ -2236,6 +2236,11 @@
             const 메모카드 = 지원 ? "" : (window.memoCardHtml?.(u, row, !!단순) || "");
             if (메모카드) parts.push(메모카드);
           }
+          /* 🐣 [2026-12-07 콩] 펫 카드 — 내 카드 오른쪽에 한 장 더 (script_pet.js, 혼자 방 먼저). 새로 읽는 자료 0. */
+          {
+            const 펫카드 = 지원 ? "" : (window.petCardHtml?.(u, !!단순) || "");
+            if (펫카드) parts.push(펫카드);
+          }
         }
       }
 
