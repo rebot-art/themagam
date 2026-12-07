@@ -13509,7 +13509,7 @@ html.lefttabs-on #dock-pill-notice{ display: none !important; }
   background: linear-gradient(180deg, rgba(255,214,102,.14), rgba(255,255,255,0));
 }
 .user-card.pet-card:hover{ border-color: var(--border); }
-.pet-in{ display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; width: 100%; padding: 18px 10px 2px; }   /* 위 18 · 아래 2 — 한가운데보다 살짝 아래로 (콩 2026-12-07) */
+.pet-in{ display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; width: 100%; padding: 30px 10px 2px; }   /* 위 30 · 아래 2 — 한가운데보다 아래로. 2026-12-08 콩: 카드 아래 여백을 70%로 (위 18 → 30: 내용이 6px 더 내려감) */
 .pet-face{ position: relative; margin-bottom: 6px; width: 64px; height: 64px; animation: pet-bob 2.4s ease-in-out infinite; user-select: none; }
 .pet-face svg{ width: 100%; height: 100%; display: block; image-rendering: pixelated; }
 .pet-name{ font-size: var(--fs-sm, 13px); color: var(--text); margin-bottom: 6px; }
@@ -13596,7 +13596,7 @@ html.lefttabs-on #dock-pill-notice{ display: none !important; }
 .pet-bg{
   position: absolute; inset: 0; z-index: 0; pointer-events: none; overflow: hidden;
   background: var(--pb-sky); --u: 4px;
-  --gh: calc(100% - 82px);   /* 땅은 캐릭터 발 높이(카드 위에서 약 82px)에서 시작 — 위는 하늘·소품, 아래는 땅 (콩 2026-12-07) */
+  --gh: calc(100% - 88px);   /* 땅은 캐릭터 발 높이(카드 위에서 약 88px)에서 시작 — 위는 하늘·소품, 아래는 땅 (콩 2026-12-07 · 12-08 내용이 6px 내려가서 82 → 88) */
 }
 .pet-bg.pb-knight{
   background-image: repeating-linear-gradient(0deg, rgba(0,0,0,.13) 0 1px, transparent 1px 16px);
