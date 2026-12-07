@@ -154,8 +154,8 @@
     { id: "pomo",   label: "🍅 Pomodoro",         stay: true,  size: 0.77, move: "#pomo-block", drag: true },
     /* [2026-12-07 콩] 🎮 my hero — 🍅 Pomodoro 와 🗂️ 나의 작업 **사이**. 판이 없습니다 —
        누르면 **내 카드 오른쪽에 캐릭터 카드**가 켜지고 꺼집니다 (script_pet.js 의 togglePetCard).
-       ★ 혼자 방 전용(solo: true) — 본방은 콩이 허락할 때 켭니다. */
-    { id: "pet",    label: "🎮 my hero",              stay: false, size: 0, move: null, inline: true, solo: true },
+       ★ 혼자 방은 늘, 본방은 12/18 0시(KST) 크리스마스 에디션과 함께 (renewal: true). */
+    { id: "pet",    label: "🎮 my hero",              stay: false, size: 0, move: null, inline: true, renewal: true },
     /* 글자수만 유독 높아서 카드 맨 윗줄까지 올라왔습니다. 1.45 → 1.23 (85%) */
     /* [2026-08-16] ✍️ Letters → Work Log.
        숫자만 적던 자리에 메모와 할 일 명령이 붙으면서, 이제 하는 일이
@@ -344,6 +344,8 @@
     DOCK.forEach(d => {
       /* 혼자 방 전용 알약은 본방에서 아예 안 만듭니다 */
       if (d.solo && !window.SOLO) return;
+      /* 🎄 신년 리뉴얼(크리스마스 에디션, 12/18 0시 KST)에 열리는 알약 — 혼자 방은 늘 열려 있습니다 */
+      if (d.renewal && !window.SOLO && Date.now() < (window.RENEWAL_AT || Date.parse("2026-12-18T00:00:00+09:00"))) return;
       /* 알약 */
       const b = document.createElement("button");
       b.type = "button";

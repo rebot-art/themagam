@@ -14,6 +14,9 @@
      · 그림 = 픽셀 아트 (코드로 그립니다 — LINES 표). ★ 새(鳥) 모양은 쓰지 않습니다 (콩이 무서워함)
      · 시작할 때 6라인 중 하나가 랜덤: 왕족(왕자·공주 랜덤) · 용사 · 마법사 · 기사 · 사제 · 백성
      · 승급 레벨 = 1 / 3 / 6 / 10 / 15 / 25 (STAGE_AT)
+     · 먹이에 🖥 화면 공유 시간도 포함 (30분에 1점, 하루 2시간=4점까지 — 동시 8명 제한이라 공평하게 조금만) — 콩 2026-12-07
+     · 카드를 누르면 점수 기준 설명서가 뜹니다 (manual)
+     · 공개: 혼자 방은 늘, 본방은 12/18 0시(한국시간) — 크리스마스 에디션과 같이 (isOpen)
 
    [어떻게 크나 — 새로 기록하는 것은 없습니다]
    이미 쌓이는 기록을 **읽어서** 점수로 바꿉니다. (하루 점수 = 아래 FOOD)
@@ -21,6 +24,7 @@
        글자  wordlog/{날}/{닉}/total      200자에 1점, 하루 6000자까지
        뽀모  users/{닉}/pomoSessions/{날}.count   1개 3점, 하루 12개까지
        출석  attendance/{날}/{닉}         있으면 5점
+       공유  users/{닉}/shareMin/{날}     분 → 30분에 1점, 하루 2시간(120분)까지  (화면 공유 중 이 파일이 쌓음)
    ★ 상한이 있어서 밤새 켜 두거나 도배해도 점수가 무한히 오르지 않습니다.
    ★ 하루가 **끝난 뒤**에 접어서 xp 에 더하고, 오늘 것은 화면에서만 실시간으로 얹어 보여줍니다.
 
@@ -35,16 +39,18 @@
 (function () {
   "use strict";
 
-  /* 🧘 혼자 방(?solo=1)에서만 — 본방에는 콩이 허락할 때 켭니다 (PET_MAIN = true) */
-  const PET_MAIN = false;
-  if (!window.SOLO && !PET_MAIN) return;
+  /* 🎄 공개 시각 — 혼자 방(?solo=1)은 늘 열려 있고, 본방은 크리스마스 에디션·신년 리뉴얼과 같은 12/18 0시(한국시간)에 열립니다.
+     (script_sidetabs.js 의 window.renewalOpen — 작품 추천·데드라인과 같은 스위치.) 그 전에는 본방에서 아무것도 안 그리고 서버도 안 읽습니다. */
+  const OPEN_AT = Date.parse("2026-12-18T00:00:00+09:00");
+  const isOpen = () => window.SOLO === true || (typeof window.renewalOpen === "function" ? window.renewalOpen() : Date.now() >= OPEN_AT);
 
   /* ---------- 조절 칸 (숫자만 바꾸면 됩니다) ---------- */
   const FOOD = {
     workMinPerPt: 6,  workDayCapMin: 300,    // 작업
     charPerPt: 200,   charDayCap: 6000,      // 글자
     pomoPt: 3,        pomoDayCap: 12,        // 뽀모
-    attendPt: 5                              // 출석
+    attendPt: 5,                             // 출석
+    shareMinPerPt: 30, shareDayCapMin: 120   // 화면 공유 — 동시에 8명만 켤 수 있어 공평하게 아주 조금만 (콩 2026-12-07)
   };
   const HUNGRY_AT = 2;   // 마지막으로 먹은 지 N일 → 배고픔
   const SICK_AT   = 4;   //                      → 쓰러짐
@@ -236,15 +242,16 @@
   /* ---------- 하루 점수 읽기 ---------- */
   async function foodOf(day, n) {
     const rd = async (p) => { try { return (await db.ref(p).once("value")).val(); } catch (e) { return null; } };
-    const [wt, wl, ps, at] = await Promise.all([
+    const [wt, wl, ps, at, sm] = await Promise.all([
       rd(`worktime/${day}/${n}`), rd(`wordlog/${day}/${n}/total`),
-      rd(`users/${n}/pomoSessions/${day}/count`), rd(`attendance/${day}/${n}`)
+      rd(`users/${n}/pomoSessions/${day}/count`), rd(`attendance/${day}/${n}`), rd(`users/${n}/shareMin/${day}`)
     ]);
     const w = Math.floor(Math.min(FOOD.workDayCapMin, Math.max(0, Number(wt) || 0)) / FOOD.workMinPerPt);
     const c = Math.floor(Math.min(FOOD.charDayCap, Math.max(0, Number(wl) || 0)) / FOOD.charPerPt);
     const p = Math.min(FOOD.pomoDayCap, Math.max(0, Number(ps) || 0)) * FOOD.pomoPt;
     const a = at ? FOOD.attendPt : 0;
-    return { w, c, p, a, pts: w + c + p + a };
+    const s = Math.floor(Math.min(FOOD.shareDayCapMin, Math.max(0, Number(sm) || 0)) / FOOD.shareMinPerPt);
+    return { w, c, p, a, s, pts: w + c + p + a + s };
   }
 
   /* ---------- 상태 ---------- */
@@ -269,6 +276,7 @@
   /* ---------- 접기·알림 ---------- */
   async function sync() {
     const n = nick();
+    if (!isOpen()) return;
     if (!n || !window.db || _busy) return;
     _busy = true;
     try {
@@ -328,7 +336,7 @@
 
   async function giveEgg() {
     const n = nick();
-    if (!n || !window.db) return;
+    if (!isOpen() || !n || !window.db) return;
     const today = dk(), old = _st || {};
     const st = { ln: randomLine(), born: today, xp: 0, sync: addDays(today, -1), fed: today, ann: 1, best: old.best || 1, runs: old.runs || 0, gone: false, at: Date.now() };
     try { await db.ref(`users/${n}/pet`).set(st); _st = st; } catch (e) { console.warn("[hero] start", e); }
@@ -360,7 +368,7 @@
     }
     const span = Math.max(1, v.nextAt - v.curAt), pct = Math.max(0, Math.min(100, Math.round((v.xp - v.curAt) / span * 100)));
     const hp = v.mood === "ok" ? 10 : HP_BY_GAP[Math.min(v.gap, HP_BY_GAP.length - 1)];
-    const t = _today || { w: 0, c: 0, p: 0, a: 0, pts: 0 };
+    const t = _today || { w: 0, c: 0, p: 0, a: 0, s: 0, pts: 0 };
     const say = {
       ok: v.todayPts > 0 ? "오늘도 모험 중! ⚔️" : "오늘 글 쓰면 코인이 쌓여요 🪙",
       hungry: `배고파요… HP가 줄고 있어요 (${v.gap}일째)`,
@@ -372,12 +380,12 @@
       <div class="pet-row"><span>HP</span><div class="pet-bar hp" title="HP ${hp} / 10"><i style="width:${hp * 10}%"></i></div></div>
       <div class="pet-row"><span>EXP</span><div class="pet-bar" title="다음 레벨까지 ${v.xp - v.curAt} / ${span}"><i style="width:${pct}%"></i></div></div>
       <div class="pet-msg">${say}${v.mood !== "ok" && left > 0 ? `<small>${left}일 안에 글 쓰면 괜찮아요</small>` : ""}</div>
-      <div class="pet-food" title="작업 ${t.w} · 글자 ${t.c} · 뽀모 ${t.p} · 출석 ${t.a}">오늘 코인 🪙 <b>+${t.pts}</b></div>`;
+      <div class="pet-food" title="작업 ${t.w} · 글자 ${t.c} · 뽀모 ${t.p} · 출석 ${t.a} · 공유 ${t.s || 0}">오늘 코인 🪙 <b>+${t.pts}</b></div>`;
   }
 
   /* script_realtime.js 가 내 카드 뒤에 끼워 넣을 카드 — 내 것이고 켜져 있을 때만 */
   window.petCardHtml = (u, lite) => {
-    if (!isOn() || !u || u !== nick()) return "";
+    if (!isOpen() || !isOn() || !u || u !== nick()) return "";
     const v = view(), mood = v.none ? "none" : v.mood;
     return lite
       ? `<div class="user-card lite-card pet-card pet-${mood}" data-pet-of="${esc(u)}"><div class="pet-lite"><div class="pet-in">${inner()}</div></div></div>`
@@ -387,6 +395,7 @@
   function paint() { if (isOn()) redraw(); }
 
   window.togglePetCard = () => {
+    if (!isOpen()) return;
     const on = !isOn();
     try { window.AppStore?.setItem(OPEN_KEY, on ? "1" : "0"); } catch (e) {}
     syncPill();
@@ -397,11 +406,87 @@
     if (b) { b.classList.toggle("on", isOn()); b.setAttribute("aria-pressed", isOn() ? "true" : "false"); }
   }
 
+  /* ---------- 🖥 화면 공유 시간 → 먹이 (콩 2026-12-07) ----------
+     화면 공유를 켜 둔 시간을 users/{닉}/shareMin/{날} (분) 에 쌓습니다.
+     script_share.js 는 손대지 않고, 그쪽이 알리는 share-state 신호만 듣습니다.
+     5분마다 한 번 + 끌 때 한 번만 저장합니다 (통신량 아낌). 하루 1440분까지만 담고, 점수는 FOOD.shareDayCapMin 까지만 셉니다. */
+  let _shSince = 0, _shPend = 0, _shTimer = 0;
+  async function shFlush() {
+    const n = nick();
+    if (!n || !window.db || _shPend <= 0) return;
+    const add = _shPend; _shPend = 0;
+    try {
+      await db.ref(`users/${n}/shareMin/${dk()}`).transaction(v => Math.min(1440, (Number(v) || 0) + add));
+    } catch (e) { _shPend += add; console.warn("[hero] share flush", e); }
+  }
+  function shTick() {
+    if (!_shSince) return;
+    const m = Math.floor((Date.now() - _shSince) / 60000);
+    if (m > 0) { _shSince += m * 60000; _shPend += m; }
+    if (_shPend >= 5) shFlush();
+  }
+  function shOn(on) {
+    if (!isOpen()) return;
+    if (on) {
+      if (_shSince) return;
+      _shSince = Date.now();
+      _shTimer = setInterval(shTick, 60000);
+    } else if (_shSince) {
+      shTick(); clearInterval(_shTimer); _shTimer = 0; _shSince = 0;
+      shFlush();
+    }
+  }
+  window.addEventListener("share-state", (e) => shOn(!!(e.detail && e.detail.on)));
+
+  /* ---------- 📖 설명서 — 카드를 누르면 (콩 2026-12-07) ----------
+     숫자는 위 조절 칸(FOOD · STAGE_AT · …)에서 그대로 읽어 씁니다 → 숫자를 바꾸면 설명서도 저절로 맞아요. */
+  function manual() {
+    document.querySelector(".pet-man-veil")?.remove();
+    const st = _st, L = st ? lineOf(st.ln) : null;
+    const wk = Math.floor(FOOD.workDayCapMin / FOOD.workMinPerPt), ch = Math.floor(FOOD.charDayCap / FOOD.charPerPt),
+          pm = FOOD.pomoDayCap * FOOD.pomoPt, sh = Math.floor(FOOD.shareDayCapMin / FOOD.shareMinPerPt),
+          maxDay = wk + ch + pm + sh + FOOD.attendPt;
+    const lv = STAGE_AT.map((a, i) => `<tr><td>Lv.${a}</td><td>${needFor(a).toLocaleString("ko-KR")}점</td><td>${L ? esc(L.names[i]) : "라인마다 달라요"}</td></tr>`).join("");
+    const veil = document.createElement("div");
+    veil.className = "hello-veil pet-man-veil";
+    veil.innerHTML = `
+      <div class="hello-card pet-man" role="dialog" aria-modal="true" aria-label="my hero 설명서">
+        <p class="npop-h">🎮 my hero 설명서</p>
+        <p class="pet-man-sub">글을 쓰면 저절로 크는 나만의 캐릭터예요.<br>따로 밥을 줄 필요는 없어요!</p>
+        <p class="pet-man-h">🪙 코인(점수)은 이렇게 쌓여요 — 하루 기준</p>
+        <table class="pet-man-t">
+          <tr><td>⏱ 작업 시간</td><td>${FOOD.workMinPerPt}분마다 1점</td><td>최대 ${wk}점<br>(${FOOD.workDayCapMin / 60}시간)</td></tr>
+          <tr><td>✍ 글자 수</td><td>${FOOD.charPerPt}자마다 1점</td><td>최대 ${ch}점<br>(${FOOD.charDayCap.toLocaleString("ko-KR")}자)</td></tr>
+          <tr><td>🍅 뽀모도로</td><td>1개 끝낼 때마다 ${FOOD.pomoPt}점</td><td>최대 ${pm}점<br>(${FOOD.pomoDayCap}개)</td></tr>
+          <tr><td>🖥 화면 공유</td><td>켜 둔 ${FOOD.shareMinPerPt}분마다 1점</td><td>최대 ${sh}점<br>(${FOOD.shareDayCapMin / 60}시간)</td></tr>
+          <tr><td>📅 출석</td><td>접속한 날 ${FOOD.attendPt}점</td><td>하루 1번</td></tr>
+        </table>
+        <p>하루에 최대 <b>${maxDay}점</b>까지 받아요. 상한이 있어서 밤새 켜 두거나 도배해도 무한히 오르지 않아요. 오늘 번 점수는 바로 카드에 보이고, 하루가 끝나면 확정돼요.</p>
+        <p class="pet-man-h">⬆ 레벨과 승급</p>
+        <p>쌓인 총점이 <b>${XP_UNIT} × (레벨−1)²</b> 에 닿으면 그 레벨이 돼요. 모습이 바뀌는 때는 아래와 같아요.</p>
+        <table class="pet-man-t"><tr><td>레벨</td><td>필요한 총점</td><td>${L ? "내 모습" : "모습"}</td></tr>${lv}</table>
+        <p>채팅 알림은 Lv.${MILESTONES.slice(0, 7).join(" · ")} … 에서 떠요. 마지막 모습이 된 뒤에도 레벨은 계속 올라가요.</p>
+        <p class="pet-man-h">💤 쉬면 어떻게 돼요?</p>
+        <p>점수를 못 받은 지 <b>${HUNGRY_AT}일</b> → 배고파요 (HP가 줄어요)<br><b>${SICK_AT}일</b> → 쓰러져요<br><b>${RUN_AT}일</b> → 모험을 떠나요 (점수는 0부터 새로, 최고 레벨 기록은 남아요)<br>글을 쓰면 그날 바로 기운을 차려요!</p>
+        <p class="pet-man-h">🎲 처음 시작할 때</p>
+        <p>왕족(왕자·공주) · 용사 · 마법사 · 기사 · 사제 · 백성 중 한 라인이 <b>랜덤</b>으로 정해져요.</p>
+        <p class="pet-man-note">내 캐릭터 카드는 나만 볼 수 있어요. 승급 소식만 채팅창에 떠요.</p>
+        <div class="npop-btns"><button type="button" class="hello-ok pet-man-ok">알겠어요</button></div>
+      </div>`;
+    document.body.appendChild(veil);
+    requestAnimationFrame(() => veil.classList.add("on"));
+    const close = () => { document.removeEventListener("keydown", onKey, true); veil.remove(); };
+    const onKey = (e) => { if (e.key === "Escape") { e.stopPropagation(); close(); } };
+    document.addEventListener("keydown", onKey, true);
+    veil.addEventListener("click", (e) => { if (e.target === veil || e.target.closest(".pet-man-ok")) close(); });
+  }
+
   /* ---------- 켜기 ---------- */
   function bind() {
     document.addEventListener("click", (e) => {
       if (e.target.closest("#dock-pill-pet")) { window.togglePetCard(); return; }
-      if (e.target.closest("[data-pet='egg']")) giveEgg();
+      if (e.target.closest("[data-pet='egg']")) { giveEgg(); return; }
+      if (e.target.closest(".pet-card") && !e.target.closest("button")) manual();   // 카드를 누르면 설명서
     });
     syncPill();
   }
@@ -421,5 +506,5 @@
   else setTimeout(start, 0);
 
   /* 시험용 — 콘솔에서 window.PetDebug.view() 등 */
-  window.PetDebug = { view, sync, FOOD, LINES, STAGE_AT, MILESTONES, levelOf, needFor, heroSvg };
+  window.PetDebug = { view, sync, manual, FOOD, LINES, STAGE_AT, MILESTONES, levelOf, needFor, heroSvg };
 })();
