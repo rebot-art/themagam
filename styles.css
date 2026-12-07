@@ -13586,3 +13586,39 @@ html.lefttabs-on #dock-pill-notice{ display: none !important; }
 .pet-man-t{ width: 100%; border-collapse: collapse; font-size: 12px; }
 .pet-man-t td{ padding: 4px 6px; border-bottom: 1px solid var(--border); color: var(--text); vertical-align: top; line-height: 1.45; }
 .pet-man-t td:first-child{ white-space: nowrap; font-weight: 700; }
+
+
+/* =====================================================================
+   🖼 my hero 배경 (콩 2026-12-07) — 기본 카드는 카드 전체, 꾸밈없이 보기는 캐릭터 칸만
+   Lv.1 없음 · Lv.2 바탕색 · Lv.3 땅 · Lv.6/10/15 소품 · Lv.25 반짝임 (script_pet.js bgHtml)
+   ===================================================================== */
+.user-card.pet-card.pet-hasbg{ overflow: hidden; background: none; }
+.pet-bg{
+  position: absolute; inset: 0; z-index: 0; pointer-events: none; overflow: hidden;
+  background: var(--pb-sky); --u: 4px; --gh: 24%;
+}
+.pet-bg.pb-knight{
+  background-image: repeating-linear-gradient(0deg, rgba(0,0,0,.13) 0 1px, transparent 1px 16px);
+  background-color: var(--pb-sky);
+}
+.pb-ground{ position: absolute; left: 0; right: 0; bottom: 0; height: var(--gh); background: var(--pb-gr); border-top: 3px solid var(--pb-gr2); box-sizing: border-box; }
+.pb-sp{ position: absolute; display: block; image-rendering: pixelated; }
+.pb-royal .pb-sp:nth-of-type(2){ transform: none; }
+.pb-tw{ position: absolute; width: 4px; height: 4px; background: #FFF6B8; box-shadow: 0 0 0 1px rgba(255,255,255,.5); opacity: 0; animation: pb-twinkle 2.6s ease-in-out infinite; }
+@keyframes pb-twinkle{ 0%,100%{ opacity: 0; } 50%{ opacity: .95; } }
+@media (prefers-reduced-motion: reduce){ .pb-tw{ animation: none; opacity: .7; } }
+.pet-hasbg > .pet-in{ position: relative; z-index: 1; }
+/* 글자 칸 — 닉네임 상자처럼 판을 깔아 읽기 쉽게 */
+.pet-info{
+  display: flex; flex-direction: column; align-items: center; gap: 4px; width: 90%; box-sizing: border-box;
+  padding: 8px 6px 7px; border: 1px solid var(--border); border-radius: 10px;
+  background: var(--panel); background: color-mix(in srgb, var(--panel) 90%, transparent);
+}
+.pet-info .pet-name{ margin-bottom: 2px; }
+.pet-hungry .pet-bg{ filter: saturate(.55); }
+.pet-sick .pet-bg{ filter: grayscale(.85) brightness(.9); }
+/* 꾸밈없이 보기 — 캐릭터 칸만 */
+.lite-card.pet-card .pet-in{ position: relative; }
+.lite-card.pet-card .pet-face{ position: relative; z-index: 1; }
+.lite-card.pet-card .pet-in > .pet-bg{ --u: 2.5px; --gh: 22%; grid-column: auto; grid-row: auto; position: absolute; left: 0; top: 0; bottom: 0; width: 76px; inset: 0 auto 0 0; }
+.lite-card.pet-card .pb-ground{ border-top-width: 2px; }

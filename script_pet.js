@@ -377,7 +377,83 @@
   const isOn = () => { try { return window.AppStore?.getItem(OPEN_KEY) === "1"; } catch (e) { return false; } };
   const redraw = () => { try { window.rerenderUserCards?.(); } catch (e) {} };
 
-  function inner() {
+
+  /* =====================================================================
+     🖼 배경 (콩 2026-12-07) — 라인마다 사는 곳이 있고, 레벨이 오를수록 풍성해집니다
+       Lv.1 아무것도 없음 → Lv.2 바탕색 → Lv.3 땅 → Lv.6 소품 ① → Lv.10 소품 ② → Lv.15 소품 ③ → Lv.25 반짝임
+     기본 카드는 카드 전체가 배경이고, 글자가 있는 칸(.pet-info)은 닉네임 상자처럼 판을 깔아 읽기 쉽게 합니다.
+     꾸밈없이 보기는 캐릭터 칸(.pet-face)에만 보입니다. 서버 읽기·쓰기는 전혀 없습니다 (그림만).
+     ★ 소품은 크기가 --u (한 칸 px) 로 정해져서 카드가 얼마나 늘어나도 모양이 안 깨집니다.
+     ★ 새 모양은 하나도 넣지 않습니다 (구름·해·달·성·횃불·창문 등 평범한 풍경만).
+     ===================================================================== */
+  const BG_TIERS = [[25, 6], [15, 5], [10, 4], [6, 3], [3, 2], [2, 1]];
+  const bgTier = (lvl) => { for (const [L, t] of BG_TIERS) if (lvl >= L) return t; return 0; };
+  const sprite = (rows, pal, pos, cls) => {
+    const w = rows[0].length, h = rows.length; let r = "";
+    rows.forEach((row, y) => {
+      let x = 0;
+      while (x < w) {
+        const c = row[x];
+        if (c === "." || !pal[c]) { x++; continue; }
+        let e = x; while (e < w && row[e] === c) e++;
+        r += `<rect x="${x}" y="${y}" width="${e - x}" height="1" fill="${pal[c]}"/>`;
+        x = e;
+      }
+    });
+    return `<svg class="pb-sp ${cls || ""}" viewBox="0 0 ${w} ${h}" shape-rendering="crispEdges" style="width:calc(var(--u)*${w});height:calc(var(--u)*${h});${pos}" aria-hidden="true">${r}</svg>`;
+  };
+  const SC = {
+    royal: {
+      A: sprite(["..yrr...", "..y.....", "pp.pp.pp", "pppppppp", "pdpppdpp", "pppppppp", "pwwpppwp", "pppppppp", "pdpppdpp", "pppppppp", "pppppppp", "pppppppp"], { y: "#EDB84C", r: "#E2506A", p: "#DDAAC2", d: "#C48FAA", w: "#8E5D78" }, "left:0;bottom:var(--gh)"),
+      B: sprite(["...rry..", ".....y..", "pp.pp.pp", "pppppppp", "pdpppdpp", "pppppppp", "pwpppwwp", "pppppppp", "pdpppdpp", "pppppppp", "pppppppp", "pppppppp"], { y: "#EDB84C", r: "#E2506A", p: "#DDAAC2", d: "#C48FAA", w: "#8E5D78" }, "right:0;bottom:var(--gh)"),
+      C: sprite([".y.y.", "yyyyy", "yyyyy", ".yyy.", "..y.."], { y: "#F2B84B" }, "top:9px;left:50%;margin-left:calc(var(--u)*-2.5)")
+    },
+    hero: {
+      A: sprite(["...wwww.....", ".wwwwwwwww..", "wwwwwwwwwwww", ".ssssssssss."], { w: "#FFFFFF", s: "#DCEBF5" }, "top:9px;left:7px"),
+      B: sprite(["..ooo..", ".oYYYo.", "oYYYYYo", "oYYYYYo", "oYYYYYo", ".oYYYo.", "..ooo.."], { Y: "#FFE27A", o: "#FFC845" }, "top:8px;right:8px"),
+      C: sprite(["..ggg..", ".ggGgg.", "ggggggg", "gGgggGg", ".ggggg.", "...t...", "...t...", "...t..."], { g: "#3F9A3F", G: "#2F7F34", t: "#7A4A28" }, "left:8px;bottom:var(--gh)")
+    },
+    mage: {
+      A: sprite(["..YYY..", ".YY....", "YY.....", "YY.....", "YY.....", ".YY....", "..YYY.."], { Y: "#FFF2A8" }, "top:9px;right:10px"),
+      B: sprite(["y.....w....y.....", "...w......", "..........", ".....y...w", "..w.......", "........y."].map(r => r.padEnd(17, ".")), { y: "#FFF2A8", w: "#FFFFFF" }, "top:7px;left:6px"),
+      C: sprite(["...pp...", "..pppp..", "..pppp..", ".pppppp.", ".pyppyp.", ".pppppp.", ".pppppp.", ".pppppp.", ".pyppyp.", ".pppppp.", ".pppppp.", ".pppppp."], { p: "#46427E", y: "#FFD65C" }, "right:5px;bottom:var(--gh)")
+    },
+    knight: {
+      A: sprite(["..y..", ".yoy.", ".ooo.", "ggggg", "..g..", "..g..", "..g.."], { y: "#FFD65C", o: "#FF9B2E", g: "#5E5E68" }, "top:30%;left:9px"),
+      B: sprite(["yyyyyy", "cccccc", "ccyycc", "ccyycc", "cccccc", "cccccc", ".cccc.", "..cc.."], { y: "#EDB84C", c: "#C0394B" }, "top:0;right:11px"),
+      C: sprite(["ggggggg", "gggrggg", "grrrrrg", "gggrggg", "gggrggg", ".gggrg.", "..ggg..", "...g..."], { g: "#B8BCC8", r: "#C0394B" }, "left:9px;bottom:var(--gh)")
+    },
+    priest: {
+      A: sprite(["..fff..", ".fbpbf.", "fbbpbbf", "fbbpbbf", "fyyfyyf", "fyyfyyf", "fyyfyyf", "fffffff"], { f: "#B9A06A", b: "#7FB5E8", p: "#F28BA8", y: "#FFD65C" }, "top:7px;left:8px"),
+      B: sprite([".y.", ".o.", "www", "www", "www", "ggg"], { y: "#FFE27A", o: "#FF9B2E", w: "#FFFFFF", g: "#B9A06A" }, "right:12px;bottom:var(--gh)"),
+      C: sprite(["..y..", ".yyy.", "yyyyy", ".yyy.", "..y.."], { y: "#FFE27A" }, "top:12px;right:12px")
+    },
+    folk: {
+      A: sprite(["..ooo..", ".oYYYo.", "oYYYYYo", "oYYYYYo", "oYYYYYo", ".oYYYo.", "..ooo.."], { Y: "#FFE27A", o: "#FFC845" }, "top:8px;right:8px"),
+      B: sprite(["...rrrr...", "..rrrrrr..", ".rrrrrrrr.", "rrrrrrrrrr", ".ssssssss.", ".swwsssdd.", ".swwsssdd.", ".ssssssss."], { r: "#B5593A", s: "#E7D2A6", w: "#8FC4E3", d: "#7A4A28" }, "left:3px;bottom:var(--gh)"),
+      C: sprite([".y..y..y.", "yyy.yyyyy", ".y..y..y.", ".s..s..s.", ".s..s..s.", ".s..s..s."], { y: "#F2C94C", s: "#C99A2E" }, "right:6px;bottom:var(--gh)")
+    }
+  };
+  const SC_STYLE = {   // 바탕색·땅 (CSS 변수로 넘겨 styles.css 가 칠합니다)
+    royal: ["#F6DDE8", "#C0394B", "#EDB84C"], hero: ["#9CD6F7", "#5FA845", "#8CCB62"],
+    mage: ["#2B2A5C", "#3A3768", "#5A4FA8"], knight: ["#8D8D9B", "#5C5C68", "#4A4A55"],
+    priest: ["#FFF1D2", "#E6D2A2", "#D2BC88"], folk: ["#C4E6F3", "#E9C35A", "#D9AE3E"]
+  };
+  const sceneOf = (ln) => (ln === "prince" || ln === "princess") ? "royal" : (SC[ln] ? ln : "hero");
+  function bgHtml(ln, lvl) {
+    const tier = bgTier(lvl);
+    if (tier < 1) return "";
+    const k = sceneOf(ln), c = SC_STYLE[k], sc = SC[k];
+    let h = `<div class="pet-bg pb-${k}" style="--pb-sky:${c[0]};--pb-gr:${c[1]};--pb-gr2:${c[2]}" aria-hidden="true">`;
+    if (tier >= 2) h += `<i class="pb-ground"></i>`;
+    if (tier >= 3) h += sc.A;
+    if (tier >= 4) h += sc.B;
+    if (tier >= 5) h += sc.C;
+    if (tier >= 6) h += `<i class="pb-tw" style="left:22%;top:16%"></i><i class="pb-tw" style="left:72%;top:30%;animation-delay:.9s"></i><i class="pb-tw" style="left:46%;top:8%;animation-delay:1.6s"></i>`;
+    return h + `</div>`;
+  }
+
+  function inner(lite) {
     const v = view();
     if (!_loaded) return `<div class="pet-msg">불러오는 중…</div>`;
     if (v.none) {
@@ -399,22 +475,27 @@
       sick: `쓰러졌어요… (${v.gap}일째)`
     }[v.mood];
     const left = Math.max(0, RUN_AT - v.gap);
-    return `<div class="pet-face" aria-label="${esc(v.stage.name)}">${heroSvg(v.st.ln, v.stage.i, v.mood)}</div>
-      <div class="pet-name">Lv.${v.lvl} <b>${esc(v.stage.name)}</b></div>
+    const face = `<div class="pet-face" aria-label="${esc(v.stage.name)}">${heroSvg(v.st.ln, v.stage.i, v.mood)}</div>`;
+    const info = `<div class="pet-name">Lv.${v.lvl} <b>${esc(v.stage.name)}</b></div>
       <div class="pet-row"><span>HP</span><div class="pet-bar hp" title="HP ${hp} / 10"><i style="width:${hp * 10}%"></i></div></div>
       <div class="pet-row"><span>EXP</span><div class="pet-bar" title="다음 레벨까지 ${v.xp - v.curAt} / ${span}"><i style="width:${pct}%"></i></div></div>
       <div class="pet-msg">${say}${v.mood !== "ok" && left > 0 ? `<small>${left}일 안에 글 쓰면 괜찮아요</small>` : ""}</div>
       <div class="pet-food" title="작업 ${t.w} · 글자 ${t.c} · 뽀모 ${t.p} · 출석 ${t.a} · 공유 ${t.s || 0}">오늘 코인 🪙 <b>+${t.pts}</b></div>`;
+    return lite ? bgHtml(v.st.ln, v.lvl) + face + info : face + `<div class="pet-info">${info}</div>`;   // 기본 카드: 글자 칸에 판을 깔아 배경 위에서도 잘 읽히게
   }
 
   /* script_realtime.js 가 내 카드 뒤에 끼워 넣을 카드 — 내 것이고 켜져 있을 때만 */
   window.petCardHtml = (u, lite) => {
     if (!isOpen() || !isOn() || !u || u !== nick()) return "";
-    const v = view(), mood = v.none ? "none" : v.mood;
-    return lite
-      ? `<div class="user-card lite-card pet-card pet-${mood}" data-pet-of="${esc(u)}"><div class="pet-lite"><div class="pet-in">${inner()}</div></div></div>`
-      : `<div class="user-card pet-card pet-${mood}" data-pet-of="${esc(u)}"><div class="pet-in">${inner()}</div></div>`;
+    return cardHtml(u, lite);
   };
+  function cardHtml(u, lite) {
+    const v = view(), mood = v.none ? "none" : v.mood;
+    const bg = (!lite && !v.none && mood !== "gone") ? bgHtml(v.st.ln, v.lvl) : "";
+    return lite
+      ? `<div class="user-card lite-card pet-card pet-${mood}" data-pet-of="${esc(u)}"><div class="pet-lite"><div class="pet-in">${inner(true)}</div></div></div>`
+      : `<div class="user-card pet-card pet-${mood}${bg ? " pet-hasbg" : ""}" data-pet-of="${esc(u)}">${bg}<div class="pet-in">${inner(false)}</div></div>`;
+  }
 
   function paint() { if (isOn()) redraw(); }
 
@@ -531,5 +612,7 @@
   else setTimeout(start, 0);
 
   /* 시험용 — 콘솔에서 window.PetDebug.view() 등 */
-  window.PetDebug = { view, sync, liveTick, manual, FOOD, LINES, STAGE_AT, MILESTONES, levelOf, needFor, heroSvg };
+  window.PetDebug = { preview: (ln, lvl, lite, mood) => { const o = [_st, _today, _loaded]; _loaded = true; _today = { w: 0, c: 0, p: 0, a: 0, s: 0, pts: 0 };
+      _st = { ln, born: "2026-01-01", xp: needFor(lvl), sync: dk(), fed: mood === "hungry" ? addDays(dk(), -2) : dk(), gone: false };
+      try { return cardHtml("me", !!lite); } finally { [_st, _today, _loaded] = o; } }, bgHtml, view, sync, liveTick, manual, FOOD, LINES, STAGE_AT, MILESTONES, levelOf, needFor, heroSvg };
 })();
