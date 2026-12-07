@@ -1924,7 +1924,9 @@
           /* 🗄️ [2026-09-21] 창고 주소 먼저, 없으면 옛 글자 사진 */
           const photo = (window.photoShown || window.photoSrcOf) ? (window.photoShown || window.photoSrcOf)(prof)
                       : (window.sanitizePhoto?.(prof.photo) || "");
-          const avatar = photo
+          /* 🎮 my hero 보이기 (2026-12-07 콩) — 켠 사람은 프사 자리에 영웅 (배경·Lv 딱지·통통). 꺼져 있거나 12/18 전이면 아래 기본대로 */
+          const heroAv = (prof.heroShow && prof.hero) ? (window.heroAvatarHtml?.(prof.hero) || "") : "";
+          const avatar = heroAv ? heroAv : photo
             /* [고침 2026-08-13] loading="lazy" → decoding="sync".
                사진은 프로필에 저장된 데이터 주소(data:)라 lazy 가 무의미하고,
                사파리는 새 img 를 "빈 칸 먼저, 사진 나중"으로 그려서 카드를

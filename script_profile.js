@@ -1759,6 +1759,15 @@ function renderProfilePanel() {
       <input type="file" id="prof-photo-input" accept="image/*" class="sr-only">
     </div>
 
+    ${(_tgt === myNick && window.heroOpen?.()) ? `<div class="set-block" id="prof-hero-block">
+      <div class="set-title">🎮 my hero</div>
+      <label class="hero-toggle">
+        <input type="checkbox" id="prof-hero-show"${profileTargetData().heroShow ? " checked" : ""}>
+        <span>프사 자리에 <b>내 영웅</b> 보이기</span>
+      </label>
+      <p class="hint">켜면 카드에 영웅이 배경과 함께 통통 움직이고, 작은 <b>Lv. 딱지</b>가 붙어요. 며칠 굶으면 <b>배고파하는 모습</b>도 모두에게 보여요 😆 언제든 끄면 원래 프사로 돌아와요.</p>
+    </div>` : ""}
+
     <div class="set-block">
       <div class="set-title">카드 글자색</div>
       ${[
@@ -2217,6 +2226,8 @@ function bindProfilePanel() {
   bindPageColor(1);
   bindPageColor(2);
   /* 🔗 를 켜는 순간 둘째 장을 첫째 장에 맞춥니다 */
+  /* 🎮 my hero 보이기 — 켜고 끄는 것은 각자 (script_pet.js 가 올리고 지웁니다) */
+  document.getElementById("prof-hero-show")?.addEventListener("change", (e) => { window.setHeroShow?.(e.target.checked); });
   document.getElementById("prof-pg-link")?.addEventListener("change", (e) => {
     const c = document.getElementById("prof-pg1")?.value;
     if (e.target.checked && sanitizeHexColor(c)) window._applyPg2?.(c, true);

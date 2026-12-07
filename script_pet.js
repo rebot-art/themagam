@@ -279,7 +279,7 @@
     const fed = (!st.gone && todayPts > 0) ? today : (st.fed || st.born || today);
     const gap = Math.max(0, diff(today, fed));
     const mood = st.gone ? "gone" : gap >= SICK_AT ? "sick" : gap >= HUNGRY_AT ? "hungry" : "ok";
-    return { st, xp, lvl, gap, mood, stage: stageOf(lvl, st.ln), nextAt: needFor(lvl + 1), curAt: needFor(lvl), todayPts };
+    return { st, xp, lvl, gap, mood, fed, stage: stageOf(lvl, st.ln), nextAt: needFor(lvl + 1), curAt: needFor(lvl), todayPts };
   }
 
   /* ---------- 접기·알림 ---------- */
@@ -582,8 +582,57 @@
       : `<div class="user-card pet-card pet-${mood}${bg ? " pet-hasbg" : ""}" data-pet-of="${esc(u)}">${bg}<div class="pet-in">${inner(false)}</div></div>`;
   }
 
+
+  /* =====================================================================
+     🪪 프로필 카드에 my hero 보이기 (콩 2026-12-07) — 각자 고르는 선택
+       · 프로필 편집 「프사 사진」 아래 [🎮 my hero 보이기] 를 켠 사람만, 카드 프사 자리에 영웅이 나옵니다.
+       · 남에게 보이는 값은 users/{닉}/profile/hero = { ln, stg, lvl, fed, gone } 딱 이것뿐 (이미 모두가 듣고 있는 프로필 안이라
+         새로 읽는 곳도, 보안 규칙 변경도 없습니다). 바뀔 때만 씁니다 (변신·레벨업·밥 먹은 날).
+       · 굶는 상태는 fed(마지막으로 먹은 날)를 **보는 사람이 날짜로 셈**합니다 → 주인이 접속 안 해도 정확하고, 쓰기도 늘지 않습니다.
+       · 통통 튀는 것은 화면(CSS)에서만 움직입니다 — 데이터와 상관없음.
+     ★ 껐다 켜면 hero 를 지우거나 다시 올립니다. 12/18 전 본방에서는 isOpen 이 닫혀 있어 아무것도 안 나옵니다.
+     ===================================================================== */
+  const MOOD_TXT = { ok: "", hungry: " · 배고파 보여요", sick: " · 쓰러졌어요", gone: " · 모험을 떠났어요" };
+  window.heroAvatarHtml = (h) => {
+    if (!isOpen() || !h || !h.ln) return "";
+    const lvl = Math.max(1, Math.floor(Number(h.lvl) || 1));
+    const gap = h.gone ? 99 : Math.max(0, diff(dk(), h.fed || dk()));
+    const mood = h.gone ? "gone" : gap >= SICK_AT ? "sick" : gap >= HUNGRY_AT ? "hungry" : "ok";
+    const stg = Math.min(STAGE_AT.length - 1, Math.max(0, Math.floor(Number(h.stg) || 0)));
+    const nm = lineOf(h.ln).names[stg];
+    return `<div class="card-avatar has-hero pet-${mood}" title="${esc(`Lv.${lvl} ${nm}${MOOD_TXT[mood]}`)}"><div class="hv-scene">${h.gone ? "" : bgHtml(h.ln, lvl)}</div><div class="hv-sp">${heroSvg(h.ln, mood === "gone" ? 0 : stg, mood)}</div>${h.gone ? "" : `<span class="hv-lv">Lv.${lvl}</span>`}</div>`;
+  };
+  window.heroOpen = () => isOpen();
+
+  let _pubBusy = false;
+  async function publishHero() {
+    if (!isOpen() || _pubBusy || !_loaded || !_st) return;
+    const n = nick(); if (!n || !window.db) return;
+    const my = window._myProfile; if (!my || !my.heroShow) return;
+    const v = view(); if (v.none) return;
+    const pub = { ln: _st.ln, stg: v.stage.i, lvl: v.lvl, fed: v.fed || "", gone: _st.gone ? 1 : 0 };
+    const old = my.hero || {};
+    if (["ln", "stg", "lvl", "fed", "gone"].every(k => old[k] === pub[k])) return;
+    _pubBusy = true;
+    try {
+      await db.ref(`users/${n}/profile/hero`).set(pub);
+      window._myProfile = Object.assign({}, window._myProfile || {}, { hero: pub });
+    } catch (e) { console.warn("[hero] publish", e); }
+    finally { _pubBusy = false; }
+  }
+  window.setHeroShow = async (on) => {
+    const n = nick(); if (!isOpen() || !n || !window.db) return;
+    try {
+      await db.ref(`users/${n}/profile`).update({ heroShow: !!on, hero: null });
+      const my = Object.assign({}, window._myProfile || {}, { heroShow: !!on });
+      delete my.hero; window._myProfile = my;
+      if (on) { if (!_loaded) await sync(); await publishHero(); }
+    } catch (e) { console.warn("[hero] show", e); }
+  };
+
   function paint() {
     if (isOn()) redraw();
+    publishHero();
     try { const pn = el("mywork-panel-hero"); if (pn && pn.classList.contains("is-on")) pn.innerHTML = dexHtml(); } catch (e) {}
   }
 
@@ -702,7 +751,7 @@
   else setTimeout(start, 0);
 
   /* 시험용 — 콘솔에서 window.PetDebug.view() 등 */
-  window.PetDebug = { dexPreview: (st) => { const o = [_st, _today, _loaded]; _loaded = true; _today = { w: 0, c: 0, p: 0, a: 0, s: 0, pts: 0 }; _st = st; try { return dexHtml(); } finally { [_st, _today, _loaded] = o; } }, dexHtml, nextHero, preview: (ln, lvl, lite, mood) => { const o = [_st, _today, _loaded]; _loaded = true; _today = { w: 0, c: 0, p: 0, a: 0, s: 0, pts: 0 };
+  window.PetDebug = { avatarPreview: (h) => window.heroAvatarHtml(h), dexPreview: (st) => { const o = [_st, _today, _loaded]; _loaded = true; _today = { w: 0, c: 0, p: 0, a: 0, s: 0, pts: 0 }; _st = st; try { return dexHtml(); } finally { [_st, _today, _loaded] = o; } }, dexHtml, nextHero, preview: (ln, lvl, lite, mood) => { const o = [_st, _today, _loaded]; _loaded = true; _today = { w: 0, c: 0, p: 0, a: 0, s: 0, pts: 0 };
       _st = { ln, born: "2026-01-01", xp: needFor(lvl), sync: dk(), fed: mood === "hungry" ? addDays(dk(), -2) : dk(), gone: false };
       try { return cardHtml("me", !!lite); } finally { [_st, _today, _loaded] = o; } }, bgHtml, view, sync, liveTick, manual, FOOD, LINES, STAGE_AT, MILESTONES, levelOf, needFor, heroSvg };
 })();
