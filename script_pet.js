@@ -119,8 +119,11 @@
   };
   /* 시작할 때 뽑는 6라인 (왕족은 왕자/공주를 다시 랜덤) */
   const PICKS = ["royal", "hero", "mage", "knight", "priest", "folk"];
-  const randomLine = () => {
-    const k = PICKS[Math.floor(Math.random() * PICKS.length)];
+  const randomLine = (doneKeys) => {
+    /* doneKeys = 만렙을 찍어 도감에 완성으로 올린 라인들 — 그건 빼고 뽑습니다 (다 찍었으면 전부 중에서 다시) */
+    let pool = PICKS.filter(x => !(doneKeys && doneKeys[x]));
+    if (!pool.length) pool = PICKS;
+    const k = pool[Math.floor(Math.random() * pool.length)];
     return k === "royal" ? (Math.random() < 0.5 ? "prince" : "princess") : k;
   };
   const lineOf = (ln) => LINES[ln] || LINES.hero;
@@ -311,6 +314,7 @@
       /* 승급 알림 */
       _st = st;
       const v = view();
+      if (!st.gone && markDex(st, v.lvl)) changed = true;
       if (!st.gone) {
         if (v.lvl > (st.best || 1)) { st.best = v.lvl; changed = true; }
         const hit = MILESTONES.filter(m => m <= v.lvl && m > (st.ann || 1)).pop();
@@ -358,11 +362,91 @@
     } catch (e) { console.warn("[hero] announce", e); }
   }
 
+
+  /* =====================================================================
+     📖 도감 (콩 2026-12-07) — 「나의 작업」 🎮 my hero 탭
+       users/{닉}/pet/dex/{라인키} = { b: 그 라인에서 찍은 최고 레벨, ln: 그 라인의 모습(왕자/공주) }
+       · 만난 라인은 그림이 보이고, 못 만난 라인은 검은 실루엣(???)
+       · Lv.25(마지막 변신)를 찍은 라인은 "완성" — 새 영웅 맞이하기를 누르면 도감에 영구 보관, 새 영웅은 안 찍은 라인에서 랜덤
+       · 새 라인이 늘어나면 PICKS·LINES 에 넣기만 하면 도감 칸과 뽑기에 저절로 반영됩니다
+     ★ 이미 읽어 오는 내 영웅 정보(users/{닉}/pet) 안에 얹는 것이라 서버 읽기는 늘지 않습니다.
+     ===================================================================== */
+  const MAXLV = STAGE_AT[STAGE_AT.length - 1];
+  const doneOf = (st) => { const o = {}; Object.keys((st && st.dex) || {}).forEach(k => { if (((st.dex[k] || {}).b || 0) >= MAXLV) o[k] = true; }); return o; };
+  function markDex(st, lvl) {
+    const k = sceneOf(st.ln);
+    st.dex = st.dex || {};
+    const cur = st.dex[k] || {};
+    if ((cur.b || 0) >= lvl && cur.ln === st.ln) return false;
+    st.dex[k] = { b: Math.max(cur.b || 0, lvl), ln: st.ln };
+    return true;
+  }
+  /* 새 영웅 후보 — 지금 영웅(만렙이면 완성으로 치고)을 뺀, 아직 완성 못 한 라인들. 비면 "모든 영웅 완성" (새 라인이 늘면 자동으로 다시 열립니다) */
+  const doneNow = (st, lvl) => { const o = doneOf(st); if (lvl >= MAXLV) o[sceneOf(st.ln)] = true; return o; };
+  const nextPool = (st, lvl) => { const o = doneNow(st, lvl); return PICKS.filter(k => !o[k]); };
+  const ALLDONE_HTML = `<div class="pet-msg pet-alldone">🏆 모든 영웅 완성!<small>새 영웅은 준비 중이에요</small></div>`;
+  let _nextArmed = 0;
+  async function nextHero() {
+    const n = nick(); if (!isOpen() || !n || !window.db || !_st || _st.gone) return;
+    const v = view(); if (v.lvl < MAXLV || !nextPool(_st, v.lvl).length) return;
+    if (Date.now() - _nextArmed > 5000) {   // 한 번 눌러서는 확인만 (실수로 눌러도 안 넘어가게)
+      _nextArmed = Date.now();
+      document.querySelectorAll("[data-pet='next']").forEach(b => { b.textContent = "정말요? 한 번 더 누르면 새 영웅이 와요!"; });
+      return;
+    }
+    _nextArmed = 0;
+    const st = Object.assign({}, _st);
+    markDex(st, v.lvl);
+    const today = dk();
+    const next = { ln: randomLine(doneNow(st, v.lvl)), born: today, xp: 0, sync: addDays(today, -1), fed: today, ann: 1, best: Math.max(st.best || 1, v.lvl), runs: st.runs || 0, rounds: (st.rounds || 0) + 1, gone: false, dex: st.dex, at: Date.now() };
+    try { await db.ref(`users/${n}/pet`).set(next); _st = next; _today = null; } catch (e) { console.warn("[hero] next", e); }
+    await sync();
+  }
+
+  function dexHtml() {
+    if (!isOpen()) return "";
+    if (!_loaded) return `<div class="dex-box"><p class="dex-note">불러오는 중…</p></div>`;
+    const st = _st || {};
+    const dex = Object.assign({}, st.dex || {});
+    const v = (_st && !st.gone) ? view() : null;
+    if (v) { const k = sceneOf(st.ln); const c = dex[k] || {}; if ((c.b || 0) < v.lvl) dex[k] = { b: v.lvl, ln: st.ln }; else if (!c.ln) dex[k] = { b: c.b, ln: st.ln }; }
+    const names = { royal: "왕족", hero: "용사", mage: "마법사", knight: "기사", priest: "사제", folk: "백성" };
+    const metN = PICKS.filter(k => dex[k]).length, doneN = PICKS.filter(k => (dex[k] || {}).b >= MAXLV).length;
+    /* ① 지금 키우는 영웅 — 6단계 변신 */
+    let cur = "";
+    if (!_st) cur = `<p class="dex-note">아직 영웅이 없어요. 카드에서 🎮 모험 시작을 눌러 보세요!</p>`;
+    else if (st.gone) cur = `<p class="dex-note">영웅이 모험을 떠났어요… 카드에서 새 모험을 시작해 보세요 🥲</p>`;
+    else {
+      const stages = STAGE_AT.map((at, i) => {
+        const on = v.lvl >= at, now = v.stage.i === i;
+        return `<div class="dex-st${on ? "" : " dex-sil"}${now ? " dex-now" : ""}"><div class="dex-sp">${heroSvg(st.ln, i, "ok")}</div><b>${on ? esc(lineOf(st.ln).names[i]) : "???"}</b><small>Lv.${at}${i === 0 ? "~" : "+"}</small></div>`;
+      }).join("");
+      const span = Math.max(1, v.nextAt - v.curAt), pct = Math.max(0, Math.min(100, Math.round((v.xp - v.curAt) / span * 100)));
+      cur = `<div class="dex-cur"><div class="dex-cur-h">지금 키우는 영웅 <b>Lv.${v.lvl} ${esc(v.stage.name)}</b>${st.rounds ? ` · ${st.rounds + 1}번째 영웅` : ""}</div>
+        <div class="dex-stages">${stages}</div>
+        <div class="pet-row"><span>EXP</span><div class="pet-bar" title="다음 레벨까지 ${v.xp - v.curAt} / ${span}"><i style="width:${pct}%"></i></div></div>
+        ${v.lvl >= MAXLV ? (nextPool(st, v.lvl).length ? `<button type="button" class="pet-btn" data-pet="next">🎉 새 영웅 부르기</button>` : ALLDONE_HTML) : ""}</div>`;
+    }
+    /* ② 도감 */
+    const tiles = PICKS.map(k => {
+      const c = dex[k];
+      if (!c) return `<div class="dex-tile dex-sil"><div class="dex-sp">${heroSvg(k === "royal" ? "princess" : k, STAGE_AT.length - 1, "ok")}</div><b>???</b><small>아직 못 만났어요</small></div>`;
+      const done = (c.b || 0) >= MAXLV;
+      const stg = stageIdx(c.b || 1);
+      return `<div class="dex-tile${done ? " dex-done" : ""}"><div class="dex-sp">${heroSvg(c.ln || k, stg, "ok")}</div><b>${names[k]}${done ? " ✨" : ""}</b><small>${done ? "완성 · " : "최고 "}Lv.${c.b}</small></div>`;
+    }).join("");
+    return `<div class="dex-box"><h4 class="dex-h">🎮 my hero 도감 <small>${metN}/${PICKS.length} 만남 · ${doneN} 완성</small></h4>${cur}<div class="dex-grid">${tiles}</div>
+      <p class="dex-note">Lv.${MAXLV}을 찍으면 도감에 완성으로 남고, 새 영웅은 아직 완성 못 한 라인에서 랜덤으로 와요. 모두 완성하면 새 라인이 생길 때까지 기다려요.</p></div>`;
+  }
+  window.petDexHtml = dexHtml;
+
   async function giveEgg() {
     const n = nick();
     if (!isOpen() || !n || !window.db) return;
     const today = dk(), old = _st || {};
-    const st = { ln: randomLine(), born: today, xp: 0, sync: addDays(today, -1), fed: today, ann: 1, best: old.best || 1, runs: old.runs || 0, gone: false, at: Date.now() };
+    const st = { ln: randomLine(doneOf(old)), born: today, xp: 0, sync: addDays(today, -1), fed: today, ann: 1, best: old.best || 1, runs: old.runs || 0, gone: false, at: Date.now() };
+    if (old.dex) st.dex = old.dex;
+    if (old.rounds) st.rounds = old.rounds;
     try { await db.ref(`users/${n}/pet`).set(st); _st = st; } catch (e) { console.warn("[hero] start", e); }
     await sync();
   }
@@ -479,9 +563,10 @@
     const info = `<div class="pet-name">Lv.${v.lvl} <b>${esc(v.stage.name)}</b></div>
       <div class="pet-row"><span>HP</span><div class="pet-bar hp" title="HP ${hp} / 10"><i style="width:${hp * 10}%"></i></div></div>
       <div class="pet-row"><span>EXP</span><div class="pet-bar" title="다음 레벨까지 ${v.xp - v.curAt} / ${span}"><i style="width:${pct}%"></i></div></div>
-      <div class="pet-msg">${say}${v.mood !== "ok" && left > 0 ? `<small>${left}일 안에 글 쓰면 괜찮아요</small>` : ""}</div>
+      ${(v.lvl >= MAXLV && v.mood === "ok") ? "" : `<div class="pet-msg">${say}${v.mood !== "ok" && left > 0 ? `<small>${left}일 안에 글 쓰면 괜찮아요</small>` : ""}</div>`}
       <div class="pet-food" title="작업 ${t.w} · 글자 ${t.c} · 뽀모 ${t.p} · 출석 ${t.a} · 공유 ${t.s || 0}">오늘 코인 🪙 <b>+${t.pts}</b></div>`;
-    return lite ? bgHtml(v.st.ln, v.lvl) + face + info : face + `<div class="pet-info">${info}</div>`;   // 기본 카드: 글자 칸에 판을 깔아 배경 위에서도 잘 읽히게
+    const nextBtn = v.lvl >= MAXLV ? (nextPool(v.st, v.lvl).length ? `<button type="button" class="pet-btn" data-pet="next">🎉 새 영웅 부르기</button>` : ALLDONE_HTML) : "";
+    return lite ? bgHtml(v.st.ln, v.lvl) + face + info + nextBtn : face + `<div class="pet-info">${info}${nextBtn}</div>`;   // 기본 카드: 글자 칸에 판을 깔아 배경 위에서도 잘 읽히게
   }
 
   /* script_realtime.js 가 내 카드 뒤에 끼워 넣을 카드 — 내 것이고 켜져 있을 때만 */
@@ -497,7 +582,10 @@
       : `<div class="user-card pet-card pet-${mood}${bg ? " pet-hasbg" : ""}" data-pet-of="${esc(u)}">${bg}<div class="pet-in">${inner(false)}</div></div>`;
   }
 
-  function paint() { if (isOn()) redraw(); }
+  function paint() {
+    if (isOn()) redraw();
+    try { const pn = el("mywork-panel-hero"); if (pn && pn.classList.contains("is-on")) pn.innerHTML = dexHtml(); } catch (e) {}
+  }
 
   window.togglePetCard = () => {
     if (!isOpen()) return;
@@ -507,6 +595,7 @@
     if (on) { redraw(); sync(); } else redraw();
   };
   function syncPill() {
+    try { if (isOpen()) document.documentElement.classList.add("hero-open"); } catch (e) {}   // 나의 작업 🎮 탭도 같은 스위치로 열립니다
     const b = el("dock-pill-pet");
     if (b) { b.classList.toggle("on", isOn()); b.setAttribute("aria-pressed", isOn() ? "true" : "false"); }
   }
@@ -591,6 +680,7 @@
     document.addEventListener("click", (e) => {
       if (e.target.closest("#dock-pill-pet")) { window.togglePetCard(); return; }
       if (e.target.closest("[data-pet='egg']")) { giveEgg(); return; }
+      if (e.target.closest("[data-pet='next']")) { nextHero(); return; }
       if (e.target.closest(".pet-card") && !e.target.closest("button")) manual();   // 카드를 누르면 설명서
     });
     syncPill();
@@ -612,7 +702,7 @@
   else setTimeout(start, 0);
 
   /* 시험용 — 콘솔에서 window.PetDebug.view() 등 */
-  window.PetDebug = { preview: (ln, lvl, lite, mood) => { const o = [_st, _today, _loaded]; _loaded = true; _today = { w: 0, c: 0, p: 0, a: 0, s: 0, pts: 0 };
+  window.PetDebug = { dexPreview: (st) => { const o = [_st, _today, _loaded]; _loaded = true; _today = { w: 0, c: 0, p: 0, a: 0, s: 0, pts: 0 }; _st = st; try { return dexHtml(); } finally { [_st, _today, _loaded] = o; } }, dexHtml, nextHero, preview: (ln, lvl, lite, mood) => { const o = [_st, _today, _loaded]; _loaded = true; _today = { w: 0, c: 0, p: 0, a: 0, s: 0, pts: 0 };
       _st = { ln, born: "2026-01-01", xp: needFor(lvl), sync: dk(), fed: mood === "hungry" ? addDays(dk(), -2) : dk(), gone: false };
       try { return cardHtml("me", !!lite); } finally { [_st, _today, _loaded] = o; } }, bgHtml, view, sync, liveTick, manual, FOOD, LINES, STAGE_AT, MILESTONES, levelOf, needFor, heroSvg };
 })();

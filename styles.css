@@ -13623,3 +13623,36 @@ html.lefttabs-on #dock-pill-notice{ display: none !important; }
 .lite-card.pet-card .pet-face{ position: relative; z-index: 1; }
 .lite-card.pet-card .pet-in > .pet-bg{ --u: 2.5px; --gh: calc(100% - 82px); grid-column: auto; grid-row: auto; position: absolute; left: 0; top: 0; bottom: 0; width: 76px; inset: 0 auto 0 0; }
 .lite-card.pet-card .pb-ground{ border-top-width: 2px; }
+
+
+/* =====================================================================
+   📖 my hero 도감 (콩 2026-12-07) — 나의 작업 🎮 탭. 못 만난 라인은 검은 실루엣
+   ===================================================================== */
+html:not(.hero-open) .mw-tab[data-mw-tab="hero"]{ display: none !important; }
+.dex-box{ padding: 4px 2px 10px; text-align: center; }
+.dex-h{ margin: 4px 0 10px; font-size: 14px; font-weight: 700; color: var(--text); }
+.dex-h small{ font-weight: 400; color: var(--muted); font-size: 11px; margin-left: 4px; }
+.dex-cur{ border: 1px solid var(--border); border-radius: 12px; padding: 10px 8px 12px; margin-bottom: 12px; background: var(--panel); }
+.dex-cur-h{ font-size: 12px; color: var(--muted); margin-bottom: 8px; }
+.dex-cur-h b{ color: var(--text); font-size: 13px; }
+.dex-stages{ display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; margin-bottom: 10px; }
+.dex-st{ display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px 0; border-radius: 8px; }
+.dex-st.dex-now{ background: rgba(255,214,102,.22); }
+.dex-st b{ font-size: 10px; line-height: 1.2; color: var(--text); }
+.dex-st small{ font-size: 9px; color: var(--muted); }
+.dex-sp{ width: 100%; max-width: 44px; aspect-ratio: 1; }
+.dex-sp svg{ width: 100%; height: 100%; display: block; image-rendering: pixelated; }
+.dex-sil .dex-sp svg{ filter: brightness(0); opacity: .22; }
+.dex-sil b, .dex-sil small{ color: var(--muted); }
+.dex-cur .pet-row{ width: 80%; margin: 0 auto; }
+.dex-cur .pet-btn{ margin-top: 10px; }
+.dex-grid{ display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.dex-tile{ display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 10px 4px 8px; border: 1px solid var(--border); border-radius: 12px; background: var(--panel); }
+.dex-tile .dex-sp{ max-width: 64px; }
+.dex-tile b{ font-size: 12px; color: var(--text); }
+.dex-tile small{ font-size: 10px; color: var(--muted); }
+.dex-tile.dex-done{ border-color: #E0B341; background: rgba(224,179,65,.10); }
+.dex-note{ margin: 10px 4px 0; font-size: 11px; line-height: 1.6; color: var(--muted); }
+.lite-card.pet-card .pet-btn{ white-space: nowrap; font-size: 11px; padding: 4px 8px; }
+.pet-alldone{ font-size: 12px; font-weight: 700; color: #C28A1A; }
+.pet-alldone small{ font-weight: 400; }

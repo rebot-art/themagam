@@ -759,7 +759,7 @@
      ※ 이 목록은 쓰는 곳(syncTabs)보다 **위에** 있어야 합니다.
         const 는 끌어올려지지 않아서, 아래에 두면 먼저 부를 때 터집니다.
      --------------------------------------------------------------- */
-  const MW_TABS = ["todo", "goal", "time", "wc", "note", "achv"];
+  const MW_TABS = ["todo", "goal", "time", "wc", "note", "achv", "hero"];
 
   function syncTabs() {
     document.querySelectorAll("#mywork-tabs [data-mw-tab]").forEach(b => {
@@ -774,7 +774,7 @@
   }
 
   function switchMyWorkTab(name) {
-    _tab = (MW_TABS.includes(name) && !(name === "achv" && window.ACHV_HIDDEN)) ? name : "todo";   // 🏅 업적을 닫아 둔 동안은 그 탭으로 못 갑니다 (2026-11-16)
+    _tab = (MW_TABS.includes(name) && !(name === "achv" && window.ACHV_HIDDEN) && !(name === "hero" && !document.documentElement.classList.contains("hero-open"))) ? name : "todo";   // 🎮 my hero 탭은 열린 뒤에만 (2026-12-07)   // 🏅 업적을 닫아 둔 동안은 그 탭으로 못 갑니다 (2026-11-16)
     syncTabs();
     if (_tab === "todo") renderTodoPanel();
     else if (_tab === "goal") renderGoalPanel();
@@ -782,6 +782,11 @@
       /* 📮 쪽지 — 열면 받은 것을 읽음으로 바꿉니다 */
       window.renderNotePanel?.();
       window.markNotesRead?.();
+    }
+    else if (_tab === "hero") {
+      /* 🎮 my hero 도감 — script_pet.js 가 그립니다 (이미 읽어 온 값만 씁니다) */
+      const box = el("mywork-panel-hero");
+      if (box) box.innerHTML = window.petDexHtml?.() || "";
     }
     else if (_tab === "achv") {
       /* 🏅 업적 — 알약을 눌러 여는 판과 **같은 내용**입니다.
