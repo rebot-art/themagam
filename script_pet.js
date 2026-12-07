@@ -380,7 +380,7 @@
     if (!isOn() || !u || u !== nick()) return "";
     const v = view(), mood = v.none ? "none" : v.mood;
     return lite
-      ? `<div class="user-card lite-card pet-card pet-${mood}" data-pet-of="${esc(u)}"><div class="pet-in">${inner()}</div></div>`
+      ? `<div class="user-card lite-card pet-card pet-${mood}" data-pet-of="${esc(u)}"><div class="pet-lite"><div class="pet-in">${inner()}</div></div></div>`
       : `<div class="user-card pet-card pet-${mood}" data-pet-of="${esc(u)}"><div class="pet-in">${inner()}</div></div>`;
   };
 
