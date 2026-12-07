@@ -13595,7 +13595,8 @@ html.lefttabs-on #dock-pill-notice{ display: none !important; }
 .user-card.pet-card.pet-hasbg{ overflow: hidden; background: none; }
 .pet-bg{
   position: absolute; inset: 0; z-index: 0; pointer-events: none; overflow: hidden;
-  background: var(--pb-sky); --u: 4px; --gh: 24%;
+  background: var(--pb-sky); --u: 4px;
+  --gh: calc(100% - 82px);   /* 땅은 캐릭터 발 높이(카드 위에서 약 82px)에서 시작 — 위는 하늘·소품, 아래는 땅 (콩 2026-12-07) */
 }
 .pet-bg.pb-knight{
   background-image: repeating-linear-gradient(0deg, rgba(0,0,0,.13) 0 1px, transparent 1px 16px);
@@ -13611,7 +13612,7 @@ html.lefttabs-on #dock-pill-notice{ display: none !important; }
 /* 글자 칸 — 닉네임 상자처럼 판을 깔아 읽기 쉽게 */
 .pet-info{
   display: flex; flex-direction: column; align-items: center; gap: 4px; width: 90%; box-sizing: border-box;
-  padding: 8px 6px 7px; border: 1px solid var(--border); border-radius: 10px;
+  padding: 8px 6px 7px; border: none; border-radius: 10px;   /* 프로필 카드 네임 박스처럼 테두리 없이 (콩 2026-12-07) */
   background: var(--panel); background: color-mix(in srgb, var(--panel) 90%, transparent);
 }
 .pet-info .pet-name{ margin-bottom: 2px; }
@@ -13620,5 +13621,5 @@ html.lefttabs-on #dock-pill-notice{ display: none !important; }
 /* 꾸밈없이 보기 — 캐릭터 칸만 */
 .lite-card.pet-card .pet-in{ position: relative; }
 .lite-card.pet-card .pet-face{ position: relative; z-index: 1; }
-.lite-card.pet-card .pet-in > .pet-bg{ --u: 2.5px; --gh: 22%; grid-column: auto; grid-row: auto; position: absolute; left: 0; top: 0; bottom: 0; width: 76px; inset: 0 auto 0 0; }
+.lite-card.pet-card .pet-in > .pet-bg{ --u: 2.5px; --gh: calc(100% - 82px); grid-column: auto; grid-row: auto; position: absolute; left: 0; top: 0; bottom: 0; width: 76px; inset: 0 auto 0 0; }
 .lite-card.pet-card .pb-ground{ border-top-width: 2px; }
