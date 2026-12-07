@@ -155,6 +155,14 @@
      없고, 자정을 넘길 때도 날짜별로 제때 나뉩니다. */
   const CHECKPOINT_MS  = 60 * 60 * 1000;
 
+  /* [추가 2026-12-07 — 콩] 채팅 한 줄을 칠 때마다 "중간 저장".
+     나가기를 안 누르고 창을 닫아도 대개 그 전에 인사를 남기니까, 그때 열린 구간을 한 번 잘라 저장해 둡니다.
+     (평소 중간 저장은 1시간마다 — 인사 시점에 열린 구간이 이만큼 길면 이때 같이 저장됩니다.)
+     열린 구간이 이보다 짧으면 굳이 자르지 않습니다 → 아무리 수다를 떨어도 5분에 한 번 이하.
+     ★ 본방도 켜져 있습니다 (CHAT_CKPT_MAIN). 끄려면 false 로. */
+  const CHAT_CKPT_MS   = 5 * 60 * 1000;
+  const CHAT_CKPT_MAIN = true;   // 2026-12-07 콩: 본방(메인 채팅)에도 바로 적용
+
   /* 예전 이름을 쓰는 곳이 있을 수 있어 남겨둡니다 */
   const GAP_LIMIT_MS = OFFLINE_MIN_MS;
 
@@ -500,9 +508,9 @@
      다시 엽니다. 합계는 변하지 않고(닫힌 구간 + 새 열린 구간), 한 구간이
      6시간 상한에 걸려 뒤가 잘리는 일만 막습니다. */
   let _ckptBusy = false;
-  async function checkpointIfLong() {
+  async function checkpointIfLong(minMs) {
     if (_ckptBusy || !_cur || !myNick) return;
-    if (nowMs() - Number(_cur.a) < CHECKPOINT_MS) return;
+    if (nowMs() - Number(_cur.a) < (Number(minMs) || CHECKPOINT_MS)) return;
     _ckptBusy = true;
     try {
       const at = nowMs();
@@ -511,6 +519,15 @@
       await commitSegs(segUpdates(prev.s, prev.a, at), _cur);
     } catch (e) {}
     _ckptBusy = false;
+  }
+
+  /** 💬 채팅을 칠 때 부르는 중간 저장 (script_chat.js send) — 끊겨 있으면 건드리지 않습니다 */
+  function checkpointOnChat() {
+    try {
+      if (!(window.SOLO === true || CHAT_CKPT_MAIN)) return;
+      if (_offlineSince) return;
+      return checkpointIfLong(CHAT_CKPT_MS);
+    } catch (e) {}
   }
 
   /** 지금 열린 구간을 닫고 새 상태로 다시 엽니다 */
@@ -1247,6 +1264,6 @@
   window.workMs = workMs; window.workSum = workSum; window.weightOf = weightOf; window.isWorkStatus = isWorkStatus;
   window.TimeLog = { STATUSES, STATUS_IDS, WORK_WEIGHT, WORK_WEIGHT_OLD, STATUS_RULE_FROM, weightOf, workMs, workSum, staySum, VALID_STAY_MIN, isWorkStatus, liveStayMs, liveWorkMs, curStatus, readSegs, liveSeg, primeStay, stayPrimed,
                      GAP_LIMIT_MS, OFFLINE_MIN_MS, SEG_CAP_MS,
-                     loadSummary, fmtDur, pushSegment };
+                     loadSummary, fmtDur, pushSegment, checkpointOnChat };
   if (typeof module !== "undefined" && module.exports) module.exports = window.TimeLog;
 })();

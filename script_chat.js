@@ -1238,6 +1238,8 @@
     const m = el.value.trim();
     if (!m) return;
 
+    try { window.TimeLog?.checkpointOnChat?.(); } catch (e) {}   // 💬 한 줄 칠 때 작업 시간 중간 저장 (script_timelog.js)
+
     _closeMentionDropdown();
     _closeSlashDropdown();
 
