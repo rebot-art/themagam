@@ -246,7 +246,13 @@
       rd(`worktime/${day}/${n}`), rd(`wordlog/${day}/${n}/total`),
       rd(`users/${n}/pomoSessions/${day}/count`), rd(`attendance/${day}/${n}`), rd(`users/${n}/shareMin/${day}`)
     ]);
-    const w = Math.floor(Math.min(FOOD.workDayCapMin, Math.max(0, Number(wt) || 0)) / FOOD.workMinPerPt);
+    /* ★ worktime 은 구간이 '닫힐 때'만 서버에 올라갑니다(상태를 바꾸거나 나갈 때). 지금 진행 중인 구간은
+         아직 없어서, 오늘·내 것은 작업 시간 모듈(myTodayWorkMs, 1분마다 갱신)의 값과 비교해 큰 쪽을 씁니다. */
+    let wmin = Number(wt) || 0;
+    if (day === dk() && n === nick()) {
+      try { const live = Math.floor((Number(window.myTodayWorkMs?.()) || 0) / 60000); if (live > wmin) wmin = live; } catch (e) {}
+    }
+    const w = Math.floor(Math.min(FOOD.workDayCapMin, Math.max(0, wmin)) / FOOD.workMinPerPt);
     const c = Math.floor(Math.min(FOOD.charDayCap, Math.max(0, Number(wl) || 0)) / FOOD.charPerPt);
     const p = Math.min(FOOD.pomoDayCap, Math.max(0, Number(ps) || 0)) * FOOD.pomoPt;
     const a = at ? FOOD.attendPt : 0;
@@ -322,6 +328,24 @@
       paint();
     }
   }
+
+  /* 카드가 켜져 있는 동안 오늘 코인을 가볍게 다시 읽어 화면에 반영 (창을 껐다 켜지 않아도 됩니다) */
+  let _tickBusy = false;
+  async function liveTick() {
+    if (!isOpen() || !isOn() || !_st || _st.gone || _busy || _tickBusy || document.hidden) return;
+    const n = nick(); if (!n || !window.db) return;
+    _tickBusy = true;
+    try {
+      const before = _today ? _today.pts : 0, lv0 = view().lvl;
+      _today = await foodOf(dk(), n);
+      if (_today.pts !== before) {
+        if (view().lvl !== lv0) { _tickBusy = false; await sync(); return; }   // 레벨이 바뀌면 승급 알림까지 정식으로
+        paint();
+      }
+    } catch (e) { console.warn("[hero] tick", e); }
+    finally { _tickBusy = false; }
+  }
+  window.addEventListener("focus", () => { setTimeout(liveTick, 300); });
 
   function announce(n, lvl, ln) {
     try {
@@ -500,11 +524,12 @@
       else if (tries > 40) clearInterval(first);
     }, 3000);
     setInterval(() => { sync(); }, 10 * 60000);
+    setInterval(liveTick, 60000);   // 카드가 켜져 있을 때만 오늘 코인을 1분마다 새로 셉니다
     setInterval(syncPill, 4000);   // 알약이 늦게 만들어져도 켜짐 표시를 맞춥니다
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => setTimeout(start, 0));
   else setTimeout(start, 0);
 
   /* 시험용 — 콘솔에서 window.PetDebug.view() 등 */
-  window.PetDebug = { view, sync, manual, FOOD, LINES, STAGE_AT, MILESTONES, levelOf, needFor, heroSvg };
+  window.PetDebug = { view, sync, liveTick, manual, FOOD, LINES, STAGE_AT, MILESTONES, levelOf, needFor, heroSvg };
 })();
