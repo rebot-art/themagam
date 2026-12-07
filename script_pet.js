@@ -9,7 +9,7 @@
    [콩이 정한 것]
      · 먹이(=코인) = 작업 시간 · 글자수 · 뽀모도로 완료 · 출석(접속)  (네 가지 모두)
      · 각자 키웁니다 (남의 캐릭터를 구경하는 건 없음)
-     · 특정 레벨(MILESTONES)에 닿으면 **채팅 창에 캐릭터 모습과 함께** 승급을 알립니다
+     · 레벨이 오를 때마다 채팅 창에 알립니다 — 모습이 바뀌는 레벨(STAGE_AT)은 **캐릭터 그림이 있는 큰 알림**, 나머지는 **작은 한 줄** (2026-12-07 콩)
      · 방치하면 배고프다(HP 감소) → 쓰러진다 → 모험을 떠난다(도망)
      · 그림 = 픽셀 아트 (코드로 그립니다 — LINES 표). ★ 새(鳥) 모양은 쓰지 않습니다 (콩이 무서워함)
      · 시작할 때 11라인 중 하나가 랜덤: 왕족(왕자·공주 랜덤) · 용사 · 마법사 · 기사 · 사제 · 백성 · 해적 · 닌자 · 탐험가 · 요정 · 마녀
@@ -376,10 +376,12 @@
       if (!st.gone && markDex(st, v.lvl)) changed = true;
       if (!st.gone) {
         if (v.lvl > (st.best || 1)) { st.best = v.lvl; changed = true; }
-        const hit = MILESTONES.filter(m => m <= v.lvl && m > (st.ann || 1)).pop();
-        if (hit) {
-          st.ann = hit; changed = true;
-          announce(n, hit, st.ln);
+        /* 2026-12-07 콩: 매 렙업마다 알림 — 모습이 바뀌는 레벨(STAGE_AT)은 큰 알림, 나머지는 작은 한 줄.
+           여러 레벨을 한꺼번에 올랐으면(오래 비웠다 돌아온 날 등) 가장 높은 레벨 하나만 알립니다. */
+        const was = st.ann || 1;
+        if (v.lvl > was) {
+          st.ann = v.lvl; changed = true;
+          announce(n, v.lvl, st.ln, stageIdx(v.lvl) > stageIdx(was));
         }
       }
       if (changed) { st.at = Date.now(); await ref.set(st); }
@@ -410,14 +412,16 @@
   }
   window.addEventListener("focus", () => { setTimeout(liveTick, 300); });
 
-  function announce(n, lvl, ln) {
+  function announce(n, lvl, ln, big) {
     try {
       const s = stageOf(lvl, ln), L = lineOf(ln);
-      window.db.ref("messages").push({
+      const m = {
         type: "pet", user: n, pet: L.icon, ln, stg: s.i, lvl,
-        msg: `${n}님의 캐릭터가 Lv.${lvl} 「${s.name}」로 승급했어요!`,
+        msg: big ? `${n}님의 캐릭터가 Lv.${lvl} 「${s.name}」로 승급했어요!` : `${n}님의 영웅이 Lv.${lvl}이 되었어요 ⬆️`,
         time: Date.now()
-      });
+      };
+      if (!big) m.small = 1;
+      window.db.ref("messages").push(m);
     } catch (e) { console.warn("[hero] announce", e); }
   }
 
@@ -796,7 +800,7 @@
         <p class="pet-man-h">⬆ 레벨과 승급</p>
         <p>쌓인 총점이 <b>${XP_UNIT} × (레벨−1)²</b> 에 닿으면 그 레벨이 돼요. 모습이 바뀌는 때는 아래와 같아요.</p>
         <table class="pet-man-t"><tr><td>레벨</td><td>필요한 총점</td><td>${L ? "내 모습" : "모습"}</td></tr>${lv}</table>
-        <p>채팅 알림은 Lv.${MILESTONES.slice(0, 7).join(" · ")} … 에서 떠요. 마지막 모습이 된 뒤에도 레벨은 계속 올라가요.</p>
+        <p>레벨이 오를 때마다 채팅에 알려요. 모습이 바뀌는 Lv.${STAGE_AT.slice(1).join(" · ")}에서는 그림과 함께 크게, 나머지는 작은 한 줄로 떠요. 마지막 모습이 된 뒤에도 레벨은 계속 올라가요.</p>
         <p class="pet-man-h">💤 쉬면 어떻게 돼요?</p>
         <p>점수를 못 받은 지 <b>${HUNGRY_AT}일</b> → 배고파요 (HP가 줄어요)<br><b>${SICK_AT}일</b> → 쓰러져요<br><b>${RUN_AT}일</b> → 모험을 떠나요 (점수는 0부터 새로, 최고 레벨 기록은 남아요)<br>글을 쓰면 그날 바로 기운을 차려요!</p>
         <p class="pet-man-h">🎲 처음 시작할 때</p>

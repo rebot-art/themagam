@@ -13675,3 +13675,8 @@ html:not(.hero-open) .mw-tab[data-mw-tab="hero"]{ display: none !important; }
 @keyframes hv-shake{ 0%,100%{ transform: translate(-50%, 0); } 25%{ transform: translate(calc(-50% - 2px), 0); } 75%{ transform: translate(calc(-50% + 2px), 0); } }
 @media (prefers-reduced-motion: reduce){ .hv-sp{ animation: none !important; } }
 .hero-toggle{ display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 13px; }
+
+/* 🎮 my hero 렙업 작은 알림 (콩 2026-12-07) — 모습이 안 바뀌는 렙업은 채팅에 작은 한 줄로 */
+.pet-msg-mini{ display: flex; align-items: center; justify-content: center; gap: 6px; margin: 3px 12px; font-size: 11.5px; color: var(--muted); line-height: 1.4; }
+.pet-msg-mini .pet-mini-sprite{ display: inline-block; width: 20px; height: 20px; flex: none; }
+.pet-msg-mini .pet-mini-sprite svg{ width: 100%; height: 100%; display: block; image-rendering: pixelated; }

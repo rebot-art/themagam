@@ -759,6 +759,13 @@
     if (data.type === "pet") {
       _maybeRenderDateDivider(box, data.time || Date.now());
       const heroImg = (window.heroSvg && data.ln) ? window.heroSvg(data.ln, data.stg || 0, "ok") : "";
+      if (data.small) {   // 작은 한 줄 알림 (모습이 안 바뀌는 렙업)
+        box.insertAdjacentHTML("beforeend", `
+        <div class="pet-msg-mini"><span class="pet-mini-sprite">${heroImg}</span><span>${escapeHtml(data.msg || "")}</span></div>
+      `);
+        lastRendered = { ...lastRendered, user: null, ts: Number(data.time || Date.now()), msg: "" };
+        return;
+      }
       box.insertAdjacentHTML("beforeend", `
         <div class="declaration-msg pet-msg-card">
           <span class="declaration-icon pet-chat-sprite" style="line-height:1;">${heroImg || escapeHtml(data.pet || "🎮")}</span>
