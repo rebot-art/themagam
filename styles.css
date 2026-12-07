@@ -13536,7 +13536,14 @@ html.lefttabs-on #dock-pill-notice{ display: none !important; }
 @keyframes pet-shake{ 0%,100%{ transform: translateX(0); } 25%{ transform: translateX(-3px); } 75%{ transform: translateX(3px); } }
 @media (prefers-reduced-motion: reduce){ .pet-face{ animation: none !important; } }
 /* 알약 — 켜져 있을 때 */
-#dock-pill-pet.on{ box-shadow: inset 0 0 0 2px #E0B341; }
+/* 🎮 my hero 알약 — 판이 없는 알약(.dock-inline)이라 기본이 "투명 글자"인데, 이 알약은 다른 알약처럼 보여야 합니다 */
+#dock-pill-pet.dock-pill.dock-inline{
+  background: var(--fill-1);
+  border-color: var(--border);
+  padding: 7px 13px;
+}
+#dock-pill-pet.dock-pill.dock-inline:hover{ background: var(--fill-2); color: var(--text); }
+#dock-pill-pet.dock-pill.dock-inline.on{ background: rgba(224,179,65,.18); border-color: #E0B341; color: var(--text); }
 .declaration-msg.pet-msg-card{ border-color: rgba(224,179,65,.4); background: rgba(224,179,65,.08); }
 .pet-chat-sprite{ display: inline-block; width: 44px; height: 44px; flex: none; }
 .pet-chat-sprite svg{ width: 100%; height: 100%; display: block; image-rendering: pixelated; }

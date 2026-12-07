@@ -50,7 +50,7 @@
   const SICK_AT   = 4;   //                      → 쓰러짐
   const RUN_AT    = 7;   // 점수 없는 날이 이어져 마지막 먹은 날로부터 N일 → 모험을 떠남
   const LOOKBACK  = 45;  // 오래 비웠어도 최대 이만큼만 거슬러 읽음
-  const XP_UNIT   = 30;  // 레벨 L 에 닿는 누적 xp = XP_UNIT × (L-1)²
+  const XP_UNIT   = 15;  // 레벨 L 에 닿는 누적 xp = XP_UNIT × (L-1)²  (2026-12-07 콩: 30 → 15 로 절반 — 만렙까지 너무 길어서)
   const STAGE_AT  = [1, 3, 6, 10, 15, 25];   // 승급(모습이 바뀌는) 레벨
   const HP_BY_GAP = [10, 10, 6, 4, 2, 1, 1]; // 며칠 굶었나 → HP (칸 수 10)
   /* 채팅에 알리는 레벨 */
