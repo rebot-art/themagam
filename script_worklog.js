@@ -338,6 +338,13 @@
     _보낸[id] = 지금;
     await 하루합계더하기(dayKey(), 늘어난);
     await 흐름에({ kind: "add", add: 늘어난, snap: 지금, ep: r.ep, u: 단위(r.w) });
+    /* 🧵 타임라인(활동 탭)에도 "작품 · 회차 +N자" 한 줄 (2026-12-09 콩) — 코인 알림도 이 줄로 셈합니다 */
+    try {
+      const u = 단위(r.w), ep = String(r.ep || "");
+      const 회 = ep + (/^\d+$/.test(ep) ? u : "");
+      const 이름 = r.w ? (_works[r.w]?.name || "") : "";
+      window.Activity?.add("wl", `${이름 ? 이름 + " · " : ""}${회} +${Number(늘어난).toLocaleString("ko-KR")}자`);
+    } catch (e) {}
   }
 
   /* =====================================================================
@@ -1359,7 +1366,7 @@
       let tot = 0;
       ev.forEach(r => {
         if (r.k !== "wl" && r.k !== "del") return;
-        const m = /([\d,]+)자/.exec(r.x || ""); const n = m ? parseInt(m[1].replace(/,/g, ""), 10) || 0 : 0;
+        const m = /\+([\d,]+)자/.exec(r.x || "") || /([\d,]+)자/.exec(r.x || ""); const n = m ? parseInt(m[1].replace(/,/g, ""), 10) || 0 : 0;
         if (!n) return;
         const prev = Math.floor(Math.min(COIN_CHAR_CAP, tot) / COIN_CHAR);
         tot = r.k === "wl" ? tot + n : Math.max(0, tot - n);
