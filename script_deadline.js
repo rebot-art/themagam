@@ -59,6 +59,10 @@
   /* 화수 방식 — 반화(0.5) 단위 · 이 작품 단위로 읽고 쓰기 */
   const half = (v) => Math.max(0, Math.round((parseFloat(String(v == null ? "" : v).replace(/,/g, "")) || 0) * 2) / 2);
   const isEp = (w) => !!w && w.u === "ep";
+  /* 📑 챕터 칸 방식 (2026-12-09 콩) — 글자수 방식 작품이 워크로그 '챕터(회차) 칸'과 이어진 상태.
+     m = "ch"(챕터 칸) | 없음(직접 적기) · wn = 이어진 워크로그 작품 id (users/{닉}/… 가 아니라 workname 의 id) */
+  const isChap = (w) => !!w && !isEp(w) && w.m === "ch";
+  const linkNameOf = (w) => { try { const x = window.Worklog?.작품?.(w.wn); return x && x.name ? String(x.name) : ""; } catch (e) { return ""; } };
   const un = (w, v) => (isEp(w) ? half(v) : num(v));
   const trim1 = (n) => String(Math.round(n * 10) / 10);
   const fmtN = (w, n) => (isEp(w) ? `${trim1(n)}화` : `${comma(n)}자`);
@@ -274,6 +278,12 @@
   async function addWritten(L, add, bs, opt) {
     const w = W_(L);
     if (!w || isEp(w) || !(add > 0)) return false;
+    /* 📑 챕터 칸 방식인 작품은 아래 입력칸(직접 적기)에서는 더하지 않습니다 — 두 번 더해지는 걸 막으려고요.
+       단, 출발선(bs)만은 따라가야 다음 입력의 '늘어난 만큼' 계산이 어긋나지 않아요. */
+    if (isChap(w) && !(opt && opt.fromChapter)) {
+      if (bs !== undefined && bs !== null) await 칸쓰기(L, { bs: num(bs) });
+      return false;
+    }
     const ok = await 더하기(L, add, !!(opt && opt.yday));
     if (!ok) return false;
     if (bs !== undefined && bs !== null) await 칸쓰기(L, { bs: num(bs) });
@@ -285,7 +295,7 @@
   /** 워크로그에서 기록 한 줄을 지웠을 때(2026-11-18) 그 작품 쓴 글에서 그만큼 뺍니다. bs 가 있으면 그 작품 출발선도 되돌려요 */
   async function subtractWritten(L, add, bs) {
     const w = W_(L);
-    if (!w || isEp(w) || !(add > 0)) return false;
+    if (!w || isEp(w) || !(add > 0) || isChap(w)) return false;
     const ok = await 더하기(L, -add, false);
     if (!ok) return false;
     if (bs !== undefined && bs !== null) await 칸쓰기(L, { bs: num(bs) });
@@ -405,6 +415,27 @@
       </div>`;
   }
 
+  /* 📑 글자수를 어떻게 넣을지 고르는 칸 (글자수 방식 작품에만) */
+  function modeHtml(L, w) {
+    const ch = isChap(w);
+    const list = Object.entries(window.Worklog?.작품들?.() || {});
+    const opts = [`<option value="">— 작품을 골라요 —</option>`].concat(list.map(([id, x]) => `<option value="${esc(id)}"${w.wn === id ? " selected" : ""}>${esc(x.name)}</option>`)).join("");
+    return `<label>글자수를 어떻게 넣을까요?</label>
+      <div class="dl-seg"><button type="button" data-dl-m="man" data-dl-l="${L}" class="${ch ? "" : "on"}">✍ 직접 적기</button><button type="button" data-dl-m="ch" data-dl-l="${L}" class="${ch ? "on" : ""}">📑 챕터 칸</button></div>
+      <p class="dl-hint">${ch
+        ? "워크로그 <b>위쪽 챕터 칸</b>에 적은 글자수가 자동으로 더해져요. 아래 입력칸(글자수 / " + L + ")으로는 더해지지 않아요."
+        : "워크로그 <b>아래 입력칸</b>에 <b>글자수 / " + L + "</b> 로 적으면 더해져요."}</p>
+      ${ch ? `<label>이어 줄 워크로그 작품</label><select data-dl-f="wn" data-dl-l="${L}">${opts}</select>
+      ${list.length ? "" : `<p class="dl-hint">워크로그 위쪽에서 작품(ㄱ, ㄴ…)을 먼저 만들어 주세요.</p>`}` : ""}`;
+  }
+  function chapNoteHtml(w) {
+    if (!isChap(w)) return "";
+    const nm = w.wn ? linkNameOf(w) : "";
+    return nm
+      ? `<div class="dl-chnote">📑 챕터 칸 방식 · 워크로그 <b>${esc(nm)}</b> 와 이어져 있어요</div>`
+      : `<div class="dl-chnote warn">📑 챕터 칸 방식인데 아직 이어진 작품이 없어요. 카드를 펼쳐서 골라 주세요.</div>`;
+  }
+
   function cardHtml(L) {
     const w = W_(L), c = calc(w), open = _open === L;
     const T = c.T, pct = T > 0 ? c.wrote / T * 100 : (c.wrote > 0 ? 100 : 0);
@@ -433,6 +464,7 @@
         ${isEp(w)
           ? `<label>총 화수 (반화 단위)</label><input type="number" min="0" step="0.5" inputmode="decimal" data-dl-f="e" data-dl-l="${L}" value="${half(w.e) || ""}">`
           : `<label>총 글자수</label><input type="number" min="0" data-dl-f="c" data-dl-l="${L}" value="${num(w.c) || ""}">`}
+        ${isEp(w) ? "" : modeHtml(L, w)}
         <div class="dl-two"><div><label>${isEp(w) ? "지금까지 쓴 화수" : "지금까지 쓴 글자(전체)"}</label><input type="number" min="0"${isEp(w) ? ' step="0.5" inputmode="decimal"' : ""} data-dl-f="done" data-dl-l="${L}" value="${un(w, w.done)}"></div>
           <div><label>마감 며칠 전에 끝낼까</label><input type="number" min="0" data-dl-f="b" data-dl-l="${L}" value="${num(w.b) || ""}" placeholder="0"></div></div>
         <label>요일별 (눌러서 보통 → 적게 → 쉼)</label>
@@ -456,6 +488,7 @@
           <div class="dl-meta"><span>${isEp(w) ? `쓴 화 ${trim1(c.done)} / ${trim1(c.total)}화` : `쓴 글 ${comma(c.done)} / ${comma(c.total)}자`}</span><span>${tm !== null && c.state === "ok" ? `내일 몫 ${fmtN(w, tm)}` : `남은 ${fmtN(w, c.left)}`}</span></div>
           ${wk}
           ${wrote}
+          ${chapNoteHtml(w)}
         </div>${edit}
       </div>`;
   }
@@ -468,6 +501,7 @@
         <li>분량은 <b>글자수</b>나 <b>화수</b> 중에 골라요. 나중에 카드를 눌러 펼치면 고칠 수 있어요.</li>
         <li>그러면 <b>오늘 몇 자(또는 몇 화)</b> 쓰면 되는지(오늘 몫)가 나와요.</li>
         <li>글자수 방식은 <b>워크로그</b>에 적어요. 예) <b>글자수 / A</b><br>작품이 하나면 글자수만 써도 돼요.</li>
+        <li>카드를 펼치면 <b>글자수를 어떻게 넣을까요?</b>를 고를 수 있어요. <b>✍ 직접 적기</b>는 위처럼 <b>글자수 / A</b>, <b>📑 챕터 칸</b>은 워크로그 위쪽 챕터 칸에 적으면 자동으로 더해져요. (둘 중 하나만 써요)</li>
         <li>워크로그를 안 쓰면 카드의 <b>오늘 쓴 글자</b> 칸에 직접 적어요.</li>
         <li>화수 방식은 카드의 <b>1화 · 반화 박스</b>를 눌러 체크해요. (워크로그와는 연결되지 않아요)</li>
         <li>오늘 몫보다 많이 쓰면 <b>바로</b> 내일 몫이 줄어요 🎉</li>
@@ -569,6 +603,11 @@
     else { draw(); 카드에알리기(); }
   }
 
+  async function 방식바꾸기(L, m) {
+    const w = W_(L); if (!w || isEp(w)) return;
+    await 칸쓰기(L, { m: m === "ch" ? "ch" : "man" });
+    draw(); 카드에알리기();
+  }
   async function 입력바뀜(inp) {
     const L = inp.dataset.dlL, f = inp.dataset.dlF, w = W_(L);
     if (!w) return;
@@ -584,6 +623,11 @@
       /* 전체 글자를 손으로 고치면 그만큼 d0·sn 도 같이 옮겨서 오늘 진척이 튀지 않게 */
       const nv = un(w, v), delta = nv - un(w, w.done);
       await 칸쓰기(L, { done: nv, d0: Math.max(0, un(w, w.d0) + delta), sn: Math.max(0, un(w, w.sn) + delta) });
+    } else if (f === "wn") {
+      /* 워크로그 작품 하나는 데드라인 작품 하나에만 이어집니다 — 다른 작품에 이미 이어져 있으면 그쪽을 풀어요 */
+      const id = String(v || "").slice(0, 40);
+      for (const L2 of letters()) { if (L2 !== L && W_(L2)?.wn === id && id) await 칸쓰기(L2, { wn: "" }); }
+      await 칸쓰기(L, { wn: id });
     } else if (f === "t") {
       await 칸쓰기(L, { t: String(v).trim().slice(0, MAX_TITLE) });
     } else if (f === "s" || f === "d") {
@@ -643,6 +687,8 @@
       if (bx) { 박스누름(bx.dataset.dlBx, Number(bx.dataset.dlAcc), Number(bx.dataset.dlV)); return; }
       const u = e.target.closest("[data-dl-u]");
       if (u) { 단위바꾸기(u.dataset.dlL, u.dataset.dlU); return; }
+      const mb = e.target.closest("[data-dl-m]");
+      if (mb) { 방식바꾸기(mb.dataset.dlL, mb.dataset.dlM); return; }
       const dw = e.target.closest("[data-dl-dow]");
       if (dw) {
         const L = dw.dataset.dlL, d = dw.dataset.dlDow, w = W_(L); if (!w) return;
@@ -665,7 +711,7 @@
       }
     });
     box.addEventListener("change", (e) => {
-      const i = e.target.closest("input[data-dl-f]"); if (i) { 입력바뀜(i); return; }
+      const i = e.target.closest("input[data-dl-f],select[data-dl-f]"); if (i) { 입력바뀜(i); return; }
       const r = e.target.closest("input[data-dl-dr]"); if (r && _draft) 초안칸(r);
     });
   }
@@ -696,6 +742,8 @@
   window.detachDeadline = detachDeadline;
   window.Deadline = { route, loneLetter, msgNeed, msgUnknown, msgNoNum, msgEpMode, isEp: (L) => isEp(W_(L)),
     _label: labelOf, _boxes: (L) => boxesHtml(L, calc(W_(L))), _add: 작품추가, _addDraft: 초안추가, _unit: 단위바꾸기, _box: 박스누름, letterBase, setLetterBase, addWritten, subtractWritten,
+    isChap: (L) => isChap(W_(L)),
+    linkOf: (wid) => { if (!wid || !_loaded) return ""; return letters().find((L) => isChap(W_(L)) && W_(L).wn === wid) || ""; },
     count: () => (enabled() && _loaded ? letters().length : 0), _calc: calc, _state: () => _d, close: 마감하기, reopen: 재개하기, calcNow: 계산하기 };
 
   (function install() {

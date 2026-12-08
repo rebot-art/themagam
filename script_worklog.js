@@ -345,6 +345,11 @@
       const 이름 = r.w ? (_works[r.w]?.name || "") : "";
       window.Activity?.add("wl", `${이름 ? 이름 + " · " : ""}${회} +${Number(늘어난).toLocaleString("ko-KR")}자`);
     } catch (e) {}
+    /* ⏰ 데드라인이 '📑 챕터 칸' 방식으로 이 작품과 이어져 있으면, 늘어난 만큼을 그 데드라인 작품에도 더합니다 (2026-12-09 콩) */
+    try {
+      const L = r.w ? window.Deadline?.linkOf?.(r.w) : "";
+      if (L) await window.Deadline.addWritten(L, 늘어난, null, { fromChapter: true });
+    } catch (e) {}
   }
 
   /* =====================================================================

@@ -1227,6 +1227,7 @@
         await DL.addWritten(길.L, d, v);
         /* 화수 방식 작품은 데드라인에 글자수를 더하지 않습니다(오늘 기록에만 올라가요) — 알려 줍니다 */
         if (DL.isEp?.(길.L)) say(`+${fmt(d)}자 · ${DL.msgEpMode(길.L)}`);
+        else if (DL.isChap?.(길.L)) say(`+${fmt(d)}자 · ${길.L} 은(는) 챕터 칸 방식이라 데드라인엔 더하지 않았어요 (오늘 글자수엔 올라가요)`);
         else say(`+${fmt(d)}자 · ${길.L} 기준 ${fmt(v)}자 · 오늘 누적 ${fmt(next)}자`);
       } else if (d === 0) {
         if (!(await 작업만())) say("그대로예요");

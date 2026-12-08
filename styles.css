@@ -13689,3 +13689,8 @@ html:not(.hero-open) .mw-tab[data-mw-tab="hero"]{ display: none !important; }
 :root[data-is-dark="true"] .tl-coin{ background: #5b4710; color: #ffe6a0; }
 :root[data-is-dark="true"] .tl-coin::before{ border-right-color: #5b4710; }
 .tl-chip-wcoin .tl-ic{ color: var(--accent); }
+
+/* 📑 데드라인 — 챕터 칸 방식 안내 (2026-12-09 콩) */
+.dl-chnote{ margin-top: 6px; padding: 4px 8px; border-radius: 8px; background: var(--surface-2, rgba(0,0,0,.05)); font-size: var(--fs-xs); color: var(--muted-strong); }
+.dl-chnote.warn{ background: rgba(229,72,77,.10); color: var(--danger); }
+.deadline-board select[data-dl-f]{ width: 100%; }
