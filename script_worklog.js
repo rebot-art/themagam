@@ -1316,7 +1316,7 @@
   const 하트보임 = () => { try { return window.AppStore?.getItem(HSW_KEY) !== "0"; } catch (e) { return true; } };
   /* 🪙 코인 알림 — my hero 가 열려 있을 때만. 토마토 +1 은 3코인(하루 12개까지), 출석은 5코인,
      작업 시간은 6분마다 1코인(하루 50코인까지)을 '매 정각, 지난 시간에 쌓인 만큼' 한 번에 알립니다 (2026-12-09 콩, E 모양) */
-  const COIN_FROM = "2026-12-08", COIN_TOMATO = 3, COIN_POMO_CAP = 12, COIN_ATT = 5, COIN_WORK_MIN = 6, COIN_WORK_CAP = 50;
+  const COIN_FROM = "2026-12-08", COIN_TOMATO = 3, COIN_POMO_CAP = 12, COIN_ATT = 5, COIN_WORK_MIN = 6, COIN_WORK_CAP = 50, COIN_SHARE_MIN = 30, COIN_SHARE_CAP_MIN = 120, COIN_CHAR = 200, COIN_CHAR_CAP = 6000;
   const coinsOn = (day) => { try { return day >= COIN_FROM && window.heroOpen?.() === true; } catch (e) { return false; } };
   const COIN_I = '<i class="tl-cn" aria-hidden="true"></i>';
   const coinOfRow = (r) => {
@@ -1351,6 +1351,35 @@
     };
     const lastH = isToday ? new Date(now).getHours() : 23;   // 오늘은 지금 시각까지만 — 맨 아래가 늘 '지금'
     const coinOn = coinsOn(day);
+    /* 🖥 화면 공유: 켜 둔 30분마다 1코인(하루 4코인까지) — '종료' 줄에, 그 공유로 새로 늘어난 코인만 */
+    const shareCoin = {};
+    /* ✍ 글자 수: 200자마다 1코인(하루 6000자·30코인까지) — 기록 줄에, 그 기록으로 새로 늘어난 코인만. 삭제는 깎기만 하고 알리지 않음 */
+    const charCoin = {};
+    if (coinOn) {
+      let tot = 0;
+      ev.forEach(r => {
+        if (r.k !== "wl" && r.k !== "del") return;
+        const m = /([\d,]+)자/.exec(r.x || ""); const n = m ? parseInt(m[1].replace(/,/g, ""), 10) || 0 : 0;
+        if (!n) return;
+        const prev = Math.floor(Math.min(COIN_CHAR_CAP, tot) / COIN_CHAR);
+        tot = r.k === "wl" ? tot + n : Math.max(0, tot - n);
+        const now0 = Math.floor(Math.min(COIN_CHAR_CAP, tot) / COIN_CHAR);
+        if (r.k === "wl" && now0 > prev) charCoin[r.t] = now0 - prev;
+      });
+    }
+    if (coinOn) {
+      let st0 = 0, cum = 0;
+      ev.forEach(r => {
+        if (r.k !== "share") return;
+        if (/시작/.test(r.x || "")) st0 = r.t;
+        else if (/종료/.test(r.x || "") && st0) {
+          const prev = Math.floor(Math.min(COIN_SHARE_CAP_MIN, cum) / COIN_SHARE_MIN);
+          cum += Math.floor((r.t - st0) / 60000); st0 = 0;
+          const now0 = Math.floor(Math.min(COIN_SHARE_CAP_MIN, cum) / COIN_SHARE_MIN);
+          if (now0 > prev) shareCoin[r.t] = now0 - prev;
+        }
+      });
+    }
     const cAt = (k) => coinOn ? workCoins(segs, Math.min(ds + k * HOUR, now), day) : 0;   // k시 정각까지 쌓인 작업 코인
     const coinNew = (k) => (coinOn && k > 0) ? Math.max(0, cAt(k) - cAt(k - 1)) : 0;       // 바로 앞 한 시간 동안 쌓인 것
     for (let k = 0; k <= lastH; k++) {
@@ -1374,7 +1403,7 @@
       }).join("");
       const chipItems = evH.map(r => {
         const chip = `<span class="tl-chip tl-chip-${esc(r.k)}"><em>${hm(r.t)}</em><span class="tl-ic">${ICON[r.k] || ICON.info}</span>${esc(r.x)}</span>`;
-        const cn = coinOn ? coinOfRow(r) : 0;
+        const cn = coinOn ? (coinOfRow(r) || (r.k === "share" && shareCoin[r.t]) || (r.k === "wl" && charCoin[r.t]) || 0) : 0;
         return { t: r.t, h: cn ? `<div class="tl-line">${chip}${coinBubble(cn)}</div>` : chip };
       });
       const wc = coinNew(k);       // 지난 한 시간 작업 코인 — 정각마다 한 번에
