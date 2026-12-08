@@ -56,6 +56,8 @@
      가운데 창이 뜹니다). 📓 Letters 전체 기록은 알약에서 뺐어요 —
      알약 줄 위 📊 띠에서 각자 골라 보면 되니까요.
      남은 아래 줄은 "함께 떠드는 것 → 오늘 할 일 → 내가 쌓는 것" 순서입니다. */
+  /* 🎮 my hero 만 본방에 먼저 엽니다 (2026-12-08 콩) — 나머지 12/18 리뉴얼 기능은 그대로 12/18 0시. 다시 닫으려면 false. */
+  window.HERO_MAIN_OPEN = true;
   const DOCK = [
     /* [2026-08-29] ⚙️ 비밀 대화방 — **챗 왼쪽 맨 앞**에 (콩 지정).
        이름표가 이모지 하나뿐입니다. 알약은 모두에게 보이지만, 명단 밖
@@ -345,7 +347,7 @@
       /* 혼자 방 전용 알약은 본방에서 아예 안 만듭니다 */
       if (d.solo && !window.SOLO) return;
       /* 🎄 신년 리뉴얼(크리스마스 에디션, 12/18 0시 KST)에 열리는 알약 — 혼자 방은 늘 열려 있습니다 */
-      if (d.renewal && !window.SOLO && Date.now() < (window.RENEWAL_AT || Date.parse("2026-12-18T00:00:00+09:00"))) return;
+      if (d.renewal && !window.SOLO && !(d.id === "pet" && window.HERO_MAIN_OPEN) && Date.now() < (window.RENEWAL_AT || Date.parse("2026-12-18T00:00:00+09:00"))) return;
       /* 알약 */
       const b = document.createElement("button");
       b.type = "button";

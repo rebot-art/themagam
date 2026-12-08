@@ -16,7 +16,7 @@
      · 승급 레벨 = 1 / 3 / 6 / 10 / 15 / 25 (STAGE_AT)
      · 먹이에 🖥 화면 공유 시간도 포함 (30분에 1점, 하루 2시간=4점까지 — 동시 8명 제한이라 공평하게 조금만) — 콩 2026-12-07
      · 카드를 누르면 점수 기준 설명서가 뜹니다 (manual)
-     · 공개: 혼자 방은 늘, 본방은 12/18 0시(한국시간) — 크리스마스 에디션과 같이 (isOpen)
+     · 공개: 혼자 방은 늘, 본방은 2026-12-08 부터 (콩이 my hero 만 먼저 열었어요 — window.HERO_MAIN_OPEN, script_dock.js). 원래는 12/18 0시(한국시간)였습니다 (isOpen)
 
    [어떻게 크나 — 새로 기록하는 것은 없습니다]
    이미 쌓이는 기록을 **읽어서** 점수로 바꿉니다. (하루 점수 = 아래 FOOD)
@@ -42,7 +42,7 @@
   /* 🎄 공개 시각 — 혼자 방(?solo=1)은 늘 열려 있고, 본방은 크리스마스 에디션·신년 리뉴얼과 같은 12/18 0시(한국시간)에 열립니다.
      (script_sidetabs.js 의 window.renewalOpen — 작품 추천·데드라인과 같은 스위치.) 그 전에는 본방에서 아무것도 안 그리고 서버도 안 읽습니다. */
   const OPEN_AT = Date.parse("2026-12-18T00:00:00+09:00");
-  const isOpen = () => window.SOLO === true || (typeof window.renewalOpen === "function" ? window.renewalOpen() : Date.now() >= OPEN_AT);
+  const isOpen = () => window.SOLO === true || window.HERO_MAIN_OPEN === true || (typeof window.renewalOpen === "function" ? window.renewalOpen() : Date.now() >= OPEN_AT);
 
   /* ---------- 조절 칸 (숫자만 바꾸면 됩니다) ---------- */
   const FOOD = {
