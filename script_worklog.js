@@ -1314,6 +1314,18 @@
   /* 💘 하트 응원 줄을 타임라인에 보일지 — 이 기기에만 저장, 기본은 켜짐 (2026-11-22 콩) */
   const HSW_KEY = "tl-heart-show";
   const 하트보임 = () => { try { return window.AppStore?.getItem(HSW_KEY) !== "0"; } catch (e) { return true; } };
+  /* 🪙 코인 알림 — my hero 가 열려 있을 때만. 토마토 +1 은 3코인(하루 12개까지), 출석은 5코인,
+     작업 시간은 6분마다 1코인(하루 50코인까지)을 '매 정각, 지난 시간에 쌓인 만큼' 한 번에 알립니다 (2026-12-09 콩, E 모양) */
+  const COIN_FROM = "2026-12-08", COIN_TOMATO = 3, COIN_POMO_CAP = 12, COIN_ATT = 5, COIN_WORK_MIN = 6, COIN_WORK_CAP = 50;
+  const coinsOn = (day) => { try { return day >= COIN_FROM && window.heroOpen?.() === true; } catch (e) { return false; } };
+  const COIN_I = '<i class="tl-cn" aria-hidden="true"></i>';
+  const coinOfRow = (r) => {
+    if (r.k === "att") return COIN_ATT;
+    if (r.k === "tomato") { const m = /오늘\s*(\d+)개/.exec(r.x || ""); const n = m ? +m[1] : 0; return n >= 1 && n <= COIN_POMO_CAP ? COIN_TOMATO : 0; }
+    return 0;
+  };
+  const coinBubble = (n) => `<span class="tl-coin">${COIN_I}${n}코인 획득!</span>`;
+  const workCoins = (segs, upTo, day) => Math.min(COIN_WORK_CAP, Math.floor(workIn(segs, upTo, day) / 60000 / COIN_WORK_MIN));
   function board(day) {
     const T = window.TimeLog, now = Date.now(), ds = dayStart(day), isToday = day === dayOf(now);
     const b = (load().days[day] || { rows: [], auto: [] });
@@ -1335,9 +1347,12 @@
     /* 활동이 없는 시간(접속이 끊겼던 시간·아직 안 온 시간)이 이어지면 한 칸으로 줄이고 처음·끝 시각만 보여 줍니다 (2026-11-18 콩) */
     const emptyAt = (kk) => {
       const s0 = ds + kk * HOUR, e0 = s0 + HOUR;
-      return !segs.some(x => x.a < e0 && x.b > s0) && !ev.some(r => r.t >= s0 && r.t < e0) && !mk.some(m => m.t >= s0 && m.t < e0) && !(isToday && now >= s0 && now < e0);
+      return !(coinNew(kk) > 0 && !(isToday && s0 > now)) && !segs.some(x => x.a < e0 && x.b > s0) && !ev.some(r => r.t >= s0 && r.t < e0) && !mk.some(m => m.t >= s0 && m.t < e0) && !(isToday && now >= s0 && now < e0);
     };
     const lastH = isToday ? new Date(now).getHours() : 23;   // 오늘은 지금 시각까지만 — 맨 아래가 늘 '지금'
+    const coinOn = coinsOn(day);
+    const cAt = (k) => coinOn ? workCoins(segs, Math.min(ds + k * HOUR, now), day) : 0;   // k시 정각까지 쌓인 작업 코인
+    const coinNew = (k) => (coinOn && k > 0) ? Math.max(0, cAt(k) - cAt(k - 1)) : 0;       // 바로 앞 한 시간 동안 쌓인 것
     for (let k = 0; k <= lastH; k++) {
       if (emptyAt(k)) {
         let e = k; while (e + 1 <= lastH && emptyAt(e + 1)) e++;
@@ -1351,13 +1366,19 @@
       const evH = ev.filter(r => r.t >= hs && r.t < he);
       const mkH = mk.filter(m => m.t >= hs && m.t < he);
       const isNow = isToday && now >= hs && now < he, future = isToday && hs > now;
-      const empty = !inH.length && !evH.length && !mkH.length && !isNow;
+      const empty = !inH.length && !evH.length && !mkH.length && !isNow && !(coinNew(k) > 0);
       const cum = workIn(segs, Math.min(he, now > he || !isToday ? he : now), day);
       const spans = inH.map(x => {
         const a = Math.max(x.a, hs), e = Math.min(x.b, he);
         return `<i class="tl-seg" title="${esc(stName(x.s))} ${hm(a)}~${hm(e)}" style="left:${((a - hs) / HOUR * 100).toFixed(2)}%;width:${Math.max(0.8, (e - a) / HOUR * 100).toFixed(2)}%;background:${stOf(x.s).color}"></i>`;
       }).join("");
-      const chipItems = evH.map(r => ({ t: r.t, h: `<span class="tl-chip tl-chip-${esc(r.k)}"><em>${hm(r.t)}</em><span class="tl-ic">${ICON[r.k] || ICON.info}</span>${esc(r.x)}</span>` }));
+      const chipItems = evH.map(r => {
+        const chip = `<span class="tl-chip tl-chip-${esc(r.k)}"><em>${hm(r.t)}</em><span class="tl-ic">${ICON[r.k] || ICON.info}</span>${esc(r.x)}</span>`;
+        const cn = coinOn ? coinOfRow(r) : 0;
+        return { t: r.t, h: cn ? `<div class="tl-line">${chip}${coinBubble(cn)}</div>` : chip };
+      });
+      const wc = coinNew(k);       // 지난 한 시간 작업 코인 — 정각마다 한 번에
+      if (wc > 0 && !future) chipItems.push({ t: hs, h: `<div class="tl-line"><span class="tl-chip tl-chip-wcoin"><em>${two(k)}:00</em><span class="tl-ic">${ICON.pomo}</span>${two(k - 1)}시 작업</span>${coinBubble(wc)}</div>` });
       const mkItems = mkH.map(m => ({ t: m.t, h: (() => {
         if (m.kind === "gap") return `<div class="tl-mark"><i class="tl-dot" style="background:#B0B4BA"></i>${esc(m.text)}</div>`;
         const tag = m.extra === "auto-away" ? `<span class="tl-auto">자동 감지 · 무입력 → 자리비움</span>`
