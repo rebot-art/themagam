@@ -863,11 +863,17 @@
 
   /* ---------- 켜기 ---------- */
   function bind() {
+    /* ★ 나의 작업 창(.modal-content)은 안쪽 클릭을 onclick="event.stopPropagation()" 으로 막아 둡니다 →
+         바깥(document)에서 '버블링'으로 듣는 클릭은 그 안의 [새 영웅 부르기]·[전직하기] 에 닿지 못합니다.
+         그래서 이 단추들은 **캡처 단계**(맨 먼저 듣는 단계)에서 받습니다. (한 번만 처리 — 아래 버블 리스너에는 두지 않습니다) */
+    document.addEventListener("click", (e) => {
+      const t = e.target; if (!t || !t.closest) return;
+      if (t.closest("[data-pet='egg']")) { giveEgg(); return; }
+      if (t.closest("[data-pet='next']")) { nextHero(); return; }
+      if (t.closest("[data-pet='job']")) { changeJob(); return; }
+    }, true);
     document.addEventListener("click", (e) => {
       if (e.target.closest("#dock-pill-pet")) { window.togglePetCard(); return; }
-      if (e.target.closest("[data-pet='egg']")) { giveEgg(); return; }
-      if (e.target.closest("[data-pet='next']")) { nextHero(); return; }
-      if (e.target.closest("[data-pet='job']")) { changeJob(); return; }
       if (e.target.closest(".pet-card") && !e.target.closest("button")) manual();   // 카드를 누르면 설명서
     });
     syncPill();
