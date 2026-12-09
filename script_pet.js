@@ -336,7 +336,7 @@
     const todayPts = _today ? _today.pts : 0;
     const st = _st;
     if (!st) return { none: true };
-    const xp = (st.xp || 0) + (st.gone ? 0 : todayPts);
+    const xp = (st.xp || 0) + (st.gone ? 0 : Math.max(0, todayPts - ((st.z && st.z.d === today) ? (st.z.p || 0) : 0)));
     const lvl = levelOf(xp);
     const fed = (!st.gone && todayPts > 0) ? today : (st.fed || st.born || today);
     const gap = Math.max(0, diff(today, fed));
@@ -366,7 +366,7 @@
         if (d < from) d = from;
         for (; d < today; d = addDays(d, 1)) {
           const f = await foodOf(d, n);
-          if (f.pts > 0) { st.xp = (st.xp || 0) + f.pts; st.fed = d; }
+          if (f.pts > 0) { st.xp = (st.xp || 0) + Math.max(0, f.pts - ((st.z && st.z.d === d) ? (st.z.p || 0) : 0)); st.fed = d; }
           else if (diff(d, st.fed || st.born || d) >= RUN_AT) { st.gone = true; st.runs = (st.runs || 0) + 1; changed = true; st.sync = d; break; }
           st.sync = d; changed = true;
         }
@@ -464,15 +464,16 @@
     const st = Object.assign({}, _st);
     markDex(st, v.lvl);
     const today = dk();
-    const next = { ln: randomLine(doneNow(st, v.lvl)), born: today, xp: 0, sync: addDays(today, -1), fed: today, ann: 1, best: Math.max(st.best || 1, v.lvl), runs: st.runs || 0, rounds: (st.rounds || 0) + 1, gone: false, dex: st.dex, at: Date.now() };
+    const next = { ln: randomLine(doneNow(st, v.lvl)), born: today, xp: 0, sync: addDays(today, -1), fed: today, ann: 1, best: Math.max(st.best || 1, v.lvl), runs: st.runs || 0, rounds: (st.rounds || 0) + 1, gone: false, dex: st.dex, z: { d: today, p: _today ? _today.pts : 0 }, at: Date.now() };   // z: 오늘 이미 번 점수는 옛 영웅 몫 (전직과 같은 규칙)
     try { await db.ref(`users/${n}/pet`).set(next); _st = next; _today = null; } catch (e) { console.warn("[hero] next", e); }
     await sync();
   }
 
   /* ---------- 🔄 전직 (콩 2026-12-09) ----------
-     키우다가 다른 모습이 궁금해지면 **레벨·점수는 그대로** 두고 직업(라인)만 바꿉니다. 뽑기는 랜덤.
-     · 바꾸기 전 직업의 최고 레벨은 도감에 먼저 남깁니다 (markDex)
-     · 만렙(Lv.25)이면 못 바꿉니다 — 그때는 [새 영웅 부르기] 가 있어요 (전직으로 도감 '완성'을 쉽게 채우지 못하게)
+     키우다가 다른 모습이 궁금해지면 **새 직업(랜덤)으로 Lv.1부터 다시 시작**합니다. ([새 영웅 부르기] 와 같은 방식, 만렙이 아니어도 언제든)
+     · 바꾸기 전 영웅의 최고 레벨은 도감에 남깁니다 (markDex)
+     · 오늘 이미 번 코인은 옛 영웅 몫 — 새 영웅은 0점에서 시작 (st.z = { d: 오늘, p: 그 시점 오늘 점수 } 를 빼고 셉니다)
+     · 만렙(Lv.25)이면 이 버튼 대신 [새 영웅 부르기]
      · 한 번 눌러서는 확인만 (실수 방지), 서버 쓰기는 이때 한 번뿐 */
   const jobPool = (st) => {
     const cur = sceneOf(st.ln), done = doneOf(st);
@@ -497,12 +498,12 @@
       return;
     }
     _jobArmed = 0;
-    const st = Object.assign({}, _st);
-    markDex(st, v.lvl);
-    const pool = jobPool(st), k = pool[Math.floor(Math.random() * pool.length)];
-    st.ln = k === "royal" ? (Math.random() < 0.5 ? "prince" : "princess") : k;
-    st.jobs = (st.jobs || 0) + 1;
-    st.at = Date.now();
+    const old = Object.assign({}, _st);
+    markDex(old, v.lvl);                               // 지금 영웅의 최고 레벨은 도감에 남긴다
+    const pool = jobPool(old), k = pool[Math.floor(Math.random() * pool.length)];
+    const ln = k === "royal" ? (Math.random() < 0.5 ? "prince" : "princess") : k;
+    const today = dk();
+    const st = { ln, born: today, xp: 0, sync: addDays(today, -1), fed: today, ann: 1, best: Math.max(old.best || 1, v.lvl), runs: old.runs || 0, rounds: (old.rounds || 0) + 1, jobs: (old.jobs || 0) + 1, gone: false, dex: old.dex, z: { d: today, p: _today ? _today.pts : 0 }, at: Date.now() };
     try { await db.ref(`users/${n}/pet`).set(st); _st = st; paint(); }
     catch (e) { console.warn("[hero] job", e); jobNote("저장이 안 됐어요. 잠시 뒤에 다시 눌러 주세요"); return; }
     await sync();
@@ -532,7 +533,7 @@
         <div class="pet-row"><span>EXP</span><div class="pet-bar" title="다음 레벨까지 ${v.xp - v.curAt} / ${span}"><i style="width:${pct}%"></i></div></div>
         ${v.lvl >= MAXLV ? (nextPool(st, v.lvl).length ? `<button type="button" class="pet-btn" data-pet="next">🎉 새 영웅 부르기</button>` : ALLDONE_HTML) : ""}</div>`;
     }
-    const job = (v && v.lvl < MAXLV) ? `<div class="dex-job"><button type="button" class="dex-job-btn${jobArmedNow() ? " on" : ""}" data-pet="job">${jobArmedNow() ? "정말요? 한 번 더 누르면 바뀌어요!" : "🔄 전직하기"}</button><small>${esc(_jobMsg) || "레벨은 그대로, 직업만 랜덤으로 바뀌어요"}</small></div>` : "";
+    const job = (v && v.lvl < MAXLV) ? `<div class="dex-job"><button type="button" class="dex-job-btn${jobArmedNow() ? " on" : ""}" data-pet="job">${jobArmedNow() ? "정말요? Lv.1부터 새로 시작해요! 한 번 더 누르세요" : "🔄 전직하기"}</button><small>${esc(_jobMsg) || "랜덤 새 직업으로 Lv.1부터 다시 시작해요 · 지금 영웅의 최고 레벨은 도감에 남아요"}</small></div>` : "";
     /* ② 도감 */
     const tiles = PICKS.map(k => {
       const c = dex[k];
@@ -847,7 +848,7 @@
         <p class="pet-man-h">💤 쉬면 어떻게 돼요?</p>
         <p>점수를 못 받은 지 <b>${HUNGRY_AT}일</b> → 배고파요 (HP가 줄어요)<br><b>${SICK_AT}일</b> → 쓰러져요<br><b>${RUN_AT}일</b> → 모험을 떠나요 (점수는 0부터 새로, 최고 레벨 기록은 남아요)<br>글을 쓰면 그날 바로 기운을 차려요!</p>
         <p class="pet-man-h">🔄 다른 모습이 궁금하면</p>
-        <p>나의 작업 › my hero 탭 맨 아래 <b>[전직하기]</b> 로 직업을 바꿀 수 있어요. 레벨과 점수는 그대로예요! (랜덤 · Lv.${MAXLV}에 닿으면 [새 영웅 부르기]를 써요)</p>
+        <p>나의 작업 › my hero 탭 맨 아래 <b>[전직하기]</b> 를 누르면 <b>랜덤 새 직업으로 Lv.1부터</b> 다시 시작해요. 지금 영웅의 최고 레벨은 도감에 남아요! (Lv.${MAXLV}에 닿으면 [새 영웅 부르기]를 써요)</p>
         <p class="pet-man-h">🎲 처음 시작할 때</p>
         <p>왕족(왕자·공주) · 용사 · 마법사 · 기사 · 사제 · 백성 · 해적 · 닌자 · 탐험가 · 요정 · 마녀 중 한 라인이 <b>랜덤</b>으로 정해져요.</p>
         <p class="pet-man-note">내 캐릭터 카드는 나만 볼 수 있어요. 승급 소식만 채팅창에 떠요.</p>
