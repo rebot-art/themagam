@@ -13701,3 +13701,11 @@ html:not(.hero-open) .mw-tab[data-mw-tab="hero"]{ display: none !important; }
 .dex-job-btn:hover{ background: rgba(0,0,0,.05); color: var(--text); }
 .dex-job small{ display: block; margin-top: 4px; font-size: 10px; color: var(--muted); }
 .dex-job-btn.on{ color: var(--text); border-style: solid; font-weight: 700; }
+
+/* 🔄 도감에서 영웅 고르기·영웅별 리셋 (2026-12-09) */
+.dex-pick{ display: flex; flex-direction: column; align-items: center; gap: 3px; width: 100%; font: inherit; color: inherit; background: transparent; border: 0; padding: 0; cursor: pointer; }
+.dex-pick:hover b{ text-decoration: underline; }
+.dex-tile.dex-curt{ background: rgba(255,214,102,.22); }
+.dex-rs{ font: inherit; font-size: 10px; margin-top: 4px; padding: 1px 8px; border-radius: 999px; cursor: pointer; border: 1px dashed var(--border); background: transparent; color: var(--muted); }
+.dex-rs:hover{ background: rgba(0,0,0,.05); color: var(--text); }
+.dex-rs.on{ color: var(--text); border-style: solid; font-weight: 700; }

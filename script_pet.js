@@ -444,7 +444,7 @@
     st.dex = st.dex || {};
     const cur = st.dex[k] || {};
     if ((cur.b || 0) >= lvl && cur.ln === st.ln) return false;
-    st.dex[k] = { b: Math.max(cur.b || 0, lvl), ln: st.ln };
+    st.dex[k] = Object.assign({}, cur, { b: Math.max(cur.b || 0, lvl), ln: st.ln });   // x(저장해 둔 진행)는 그대로 둔다
     return true;
   }
   /* 새 영웅 후보 — 지금 영웅(만렙이면 완성으로 치고)을 뺀, 아직 완성 못 한 라인들. 비면 "모든 영웅 완성" (새 라인이 늘면 자동으로 다시 열립니다) */
@@ -476,11 +476,57 @@
      · 만렙(Lv.25)이면 이 버튼 대신 [새 영웅 부르기]
      · 한 번 눌러서는 확인만 (실수 방지), 서버 쓰기는 이때 한 번뿐 */
   const jobPool = (st) => {
-    const cur = sceneOf(st.ln), done = doneOf(st);
-    let p = PICKS.filter(k => k !== cur && !done[k]);
+    /* 못 만난 직업 먼저 (도감 두근거림 + 저장해 둔 영웅을 덮어쓰지 않게) → 없으면 완성 못 한 직업 → 그래도 없으면 지금 직업만 빼고 */
+    const cur = sceneOf(st.ln), done = doneOf(st), met = st.dex || {};
+    let p = PICKS.filter(k => k !== cur && !met[k]);
+    if (!p.length) p = PICKS.filter(k => k !== cur && !done[k]);
     if (!p.length) p = PICKS.filter(k => k !== cur);
     return p;
   };
+  /* 떠나는 영웅을 도감에 **진행 그대로(xp)** 저장 — 나중에 도감에서 골라 이어서 키울 수 있게 */
+  const stash = (st, v) => {
+    const k = sceneOf(st.ln);
+    st.dex = Object.assign({}, st.dex);
+    st.dex[k] = Object.assign({}, st.dex[k], { b: Math.max((st.dex[k] || {}).b || 0, v.lvl), ln: st.ln, x: v.xp });
+  };
+  const savedXp = (c) => (c && c.x != null) ? c.x : needFor((c && c.b) || 1);   // 옛 기록(x 없음)은 '최고 레벨에 닿은 점수'로
+  /* 도감에서 고른 영웅으로 바꾸기 / 영웅 하나만 리셋 — 둘 다 한 번 더 눌러야 실행(5초) */
+  let _arm = { k: "", t: 0 };
+  const armedIs = (k) => _arm.k === k && Date.now() - _arm.t < 5000;
+  const arm = (k) => { _arm = { k, t: Date.now() }; paint(); setTimeout(() => { if (_arm.k === k && !armedIs(k)) { _arm = { k: "", t: 0 }; paint(); } }, 5200); };
+  async function pickHero(k) {
+    const n = nick();
+    if (!isOpen() || !n || !window.db) { jobNote("아직 연결 중이에요. 잠시 뒤에 다시 눌러 주세요"); return; }
+    if (!_st || _st.gone) { jobNote("지금은 바꿀 수 있는 영웅이 없어요"); return; }
+    const v = view(), curK = sceneOf(_st.ln), c = (_st.dex || {})[k];
+    if (k === curK || !c || (c.b || 0) >= MAXLV) return;
+    if (!armedIs("pick:" + k)) { arm("pick:" + k); return; }
+    _arm = { k: "", t: 0 };
+    const old = Object.assign({}, _st);
+    stash(old, v);                                           // 지금 영웅은 진행 그대로 저장
+    const x = savedXp(c), today = dk();
+    const st = { ln: c.ln || (k === "royal" ? "princess" : k), born: today, xp: x, sync: addDays(today, -1), fed: today, ann: levelOf(x), best: Math.max(old.best || 1, v.lvl), runs: old.runs || 0, rounds: old.rounds || 0, jobs: (old.jobs || 0) + 1, gone: false, dex: old.dex, z: { d: today, p: _today ? _today.pts : 0 }, at: Date.now() };
+    try { await db.ref(`users/${n}/pet`).set(st); _st = st; paint(); }
+    catch (e) { console.warn("[hero] pick", e); jobNote("저장이 안 됐어요. 잠시 뒤에 다시 눌러 주세요"); return; }
+    await sync();
+  }
+  async function resetHero(k) {
+    const n = nick();
+    if (!isOpen() || !n || !window.db) { jobNote("아직 연결 중이에요. 잠시 뒤에 다시 눌러 주세요"); return; }
+    if (!_st || _st.gone) { jobNote("지금은 리셋할 영웅이 없어요"); return; }
+    const v = view(), curK = sceneOf(_st.ln), c = (_st.dex || {})[k] || (k === curK ? { b: v.lvl, ln: _st.ln } : null);
+    if (!c || (k === curK ? v.lvl : (c.b || 0)) >= MAXLV) return;      // 완성(Lv.25)한 영웅은 도감의 훈장이라 리셋 못 함
+    if (!armedIs("reset:" + k)) { arm("reset:" + k); return; }
+    _arm = { k: "", t: 0 };
+    const dex = Object.assign({}, _st.dex); dex[k] = { b: 1, ln: c.ln || _st.ln };
+    try {
+      if (k !== curK) { await db.ref(`users/${n}/pet/dex/${k}`).set(dex[k]); _st = Object.assign({}, _st, { dex }); paint(); return; }   // 저장해 둔 영웅 하나만
+      const today = dk();
+      const st = { ln: _st.ln, born: today, xp: 0, sync: addDays(today, -1), fed: today, ann: 1, best: _st.best || 1, runs: _st.runs || 0, rounds: _st.rounds || 0, jobs: _st.jobs || 0, gone: false, dex, z: { d: today, p: _today ? _today.pts : 0 }, at: Date.now() };
+      await db.ref(`users/${n}/pet`).set(st); _st = st; paint();
+    } catch (e) { console.warn("[hero] reset", e); jobNote("저장이 안 됐어요. 잠시 뒤에 다시 눌러 주세요"); return; }
+    await sync();
+  }
   /* ★ '한 번 더 누르세요' 상태는 버튼 글자를 직접 바꾸지 않고 **다시 그릴 때마다 dexHtml 이 읽어서** 그립니다
        (판이 중간에 다시 그려져도 확인 문구가 사라지지 않게). 바꾼 직후에도 판을 바로 다시 그립니다 (sync 가 바쁠 때 건너뛰어도 화면은 갱신). */
   let _jobArmed = 0, _jobMsg = "";
@@ -499,7 +545,7 @@
     }
     _jobArmed = 0;
     const old = Object.assign({}, _st);
-    markDex(old, v.lvl);                               // 지금 영웅의 최고 레벨은 도감에 남긴다
+    stash(old, v);                                     // 지금 영웅은 진행(xp)까지 도감에 저장 — 나중에 골라 이어서 키울 수 있다
     const pool = jobPool(old), k = pool[Math.floor(Math.random() * pool.length)];
     const ln = k === "royal" ? (Math.random() < 0.5 ? "prince" : "princess") : k;
     const today = dk();
@@ -538,11 +584,16 @@
     const tiles = PICKS.map(k => {
       const c = dex[k];
       if (!c) return `<div class="dex-tile dex-sil"><div class="dex-sp">${heroSvg(k === "royal" ? "princess" : k, STAGE_AT.length - 1, "ok")}</div><b>???</b><small>아직 못 만났어요</small></div>`;
-      const done = (c.b || 0) >= MAXLV;
-      const stg = stageIdx(c.b || 1);
-      return `<div class="dex-tile${done ? " dex-done" : ""}"><div class="dex-sp">${heroSvg(c.ln || k, stg, "ok")}</div><b>${names[k]}${done ? " ✨" : ""}</b><small>${done ? "완성 · " : "최고 "}Lv.${c.b}</small></div>`;
+      const done = (c.b || 0) >= MAXLV, isCur = !!v && k === sceneOf(st.ln);
+      const lvS = isCur ? v.lvl : levelOf(savedXp(c));
+      const face = `<div class="dex-sp">${heroSvg(c.ln || k, done ? stageIdx(c.b) : stageIdx(lvS), "ok")}</div><b>${names[k]}${done ? " ✨" : ""}</b>`;
+      if (done) return `<div class="dex-tile dex-done">${face}<small>완성 · Lv.${c.b}</small></div>`;
+      const rs = `<button type="button" class="dex-rs${armedIs("reset:" + k) ? " on" : ""}" data-pet="reset" data-k="${k}">${armedIs("reset:" + k) ? "정말요? 한 번 더" : "↺ 리셋"}</button>`;
+      if (isCur) return `<div class="dex-tile dex-curt">${face}<small>키우는 중 · Lv.${lvS}</small>${rs}</div>`;
+      return `<div class="dex-tile"><button type="button" class="dex-pick" data-pet="pick" data-k="${k}">${face}<small>${armedIs("pick:" + k) ? "정말요? 한 번 더 누르면 바뀌어요" : "저장됨 · Lv." + lvS + " · 눌러서 바꾸기"}</small></button>${rs}</div>`;
     }).join("");
     return `<div class="dex-box"><h4 class="dex-h">🎮 my hero 도감 <small>${metN}/${PICKS.length} 만남 · ${doneN} 완성</small></h4>${cur}<div class="dex-grid">${tiles}</div>
+      <p class="dex-note">도감의 영웅을 누르면 그 영웅으로 바꿔요 (지금 영웅은 진행 그대로 저장돼요). <b>↺ 리셋</b>은 그 영웅 하나만 Lv.1로 되돌려요. 완성한 영웅은 훈장이라 리셋할 수 없어요.</p>
       <p class="dex-note">Lv.${MAXLV}을 찍으면 도감에 완성으로 남고, 새 영웅은 아직 완성 못 한 라인에서 랜덤으로 와요. 모두 완성하면 새 라인이 생길 때까지 기다려요.</p>${job}</div>`;
   }
   window.petDexHtml = dexHtml;
@@ -848,7 +899,8 @@
         <p class="pet-man-h">💤 쉬면 어떻게 돼요?</p>
         <p>점수를 못 받은 지 <b>${HUNGRY_AT}일</b> → 배고파요 (HP가 줄어요)<br><b>${SICK_AT}일</b> → 쓰러져요<br><b>${RUN_AT}일</b> → 모험을 떠나요 (점수는 0부터 새로, 최고 레벨 기록은 남아요)<br>글을 쓰면 그날 바로 기운을 차려요!</p>
         <p class="pet-man-h">🔄 다른 모습이 궁금하면</p>
-        <p>나의 작업 › my hero 탭 맨 아래 <b>[전직하기]</b> 를 누르면 <b>랜덤 새 직업으로 Lv.1부터</b> 다시 시작해요. 지금 영웅의 최고 레벨은 도감에 남아요! (Lv.${MAXLV}에 닿으면 [새 영웅 부르기]를 써요)</p>
+        <p>나의 작업 › my hero 탭 맨 아래 <b>[전직하기]</b> 를 누르면 <b>못 만난 직업 중 하나로 Lv.1부터</b> 다시 시작해요. 지금 영웅은 <b>진행 그대로 도감에 저장</b>돼요. (Lv.${MAXLV}에 닿으면 [새 영웅 부르기]를 써요)</p>
+        <p>도감에서 저장된 영웅을 누르면 <b>그 영웅으로 돌아가 이어서</b> 키워요. 영웅마다 <b>[↺ 리셋]</b>으로 그 영웅만 Lv.1부터 다시 키울 수 있어요. (완성한 영웅은 훈장이라 리셋 불가)</p>
         <p class="pet-man-h">🎲 처음 시작할 때</p>
         <p>왕족(왕자·공주) · 용사 · 마법사 · 기사 · 사제 · 백성 · 해적 · 닌자 · 탐험가 · 요정 · 마녀 중 한 라인이 <b>랜덤</b>으로 정해져요.</p>
         <p class="pet-man-note">내 캐릭터 카드는 나만 볼 수 있어요. 승급 소식만 채팅창에 떠요.</p>
@@ -869,6 +921,8 @@
          그래서 이 단추들은 **캡처 단계**(맨 먼저 듣는 단계)에서 받습니다. (한 번만 처리 — 아래 버블 리스너에는 두지 않습니다) */
     document.addEventListener("click", (e) => {
       const t = e.target; if (!t || !t.closest) return;
+      const pk = t.closest("[data-pet='pick']"); if (pk) { pickHero(pk.dataset.k); return; }
+      const rs = t.closest("[data-pet='reset']"); if (rs) { resetHero(rs.dataset.k); return; }
       if (t.closest("[data-pet='egg']")) { giveEgg(); return; }
       if (t.closest("[data-pet='next']")) { nextHero(); return; }
       if (t.closest("[data-pet='job']")) { changeJob(); return; }
