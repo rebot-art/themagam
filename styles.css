@@ -13700,3 +13700,4 @@ html:not(.hero-open) .mw-tab[data-mw-tab="hero"]{ display: none !important; }
 .dex-job-btn{ font: inherit; font-size: 11px; padding: 3px 10px; border-radius: 999px; cursor: pointer; border: 1px dashed var(--border); background: transparent; color: var(--muted); }
 .dex-job-btn:hover{ background: rgba(0,0,0,.05); color: var(--text); }
 .dex-job small{ display: block; margin-top: 4px; font-size: 10px; color: var(--muted); }
+.dex-job-btn.on{ color: var(--text); border-style: solid; font-weight: 700; }

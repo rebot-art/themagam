@@ -480,14 +480,20 @@
     if (!p.length) p = PICKS.filter(k => k !== cur);
     return p;
   };
-  let _jobArmed = 0;
+  /* ★ '한 번 더 누르세요' 상태는 버튼 글자를 직접 바꾸지 않고 **다시 그릴 때마다 dexHtml 이 읽어서** 그립니다
+       (판이 중간에 다시 그려져도 확인 문구가 사라지지 않게). 바꾼 직후에도 판을 바로 다시 그립니다 (sync 가 바쁠 때 건너뛰어도 화면은 갱신). */
+  let _jobArmed = 0, _jobMsg = "";
+  const jobArmedNow = () => _jobArmed > 0 && Date.now() - _jobArmed < 5000;
+  const jobNote = (m) => { _jobMsg = m; paint(); setTimeout(() => { if (_jobMsg === m) { _jobMsg = ""; paint(); } }, 4500); };
   async function changeJob() {
-    const n = nick(); if (!isOpen() || !n || !window.db || !_st || _st.gone) return;
-    const v = view(); if (v.lvl >= MAXLV) return;
-    if (Date.now() - _jobArmed > 5000) {
-      _jobArmed = Date.now();
-      document.querySelectorAll("[data-pet='job']").forEach(b => { b.textContent = "정말요? 한 번 더 누르면 다른 직업으로 바뀌어요 (레벨은 그대로)"; });
-      setTimeout(() => { if (_jobArmed) document.querySelectorAll("[data-pet='job']").forEach(b => { b.textContent = "🔄 전직하기"; }); }, 5200);
+    const n = nick();
+    if (!isOpen() || !n || !window.db) { jobNote("아직 연결 중이에요. 잠시 뒤에 다시 눌러 주세요"); return; }
+    if (!_st || _st.gone) { jobNote("지금은 전직할 수 있는 영웅이 없어요"); return; }
+    const v = view(); if (v.lvl >= MAXLV) { jobNote("Lv." + MAXLV + "에서는 [새 영웅 부르기]를 써 주세요"); return; }
+    if (!jobArmedNow()) {
+      _jobArmed = Date.now(); _jobMsg = "";
+      paint();
+      setTimeout(() => { if (_jobArmed && !jobArmedNow()) { _jobArmed = 0; paint(); } }, 5200);
       return;
     }
     _jobArmed = 0;
@@ -497,7 +503,8 @@
     st.ln = k === "royal" ? (Math.random() < 0.5 ? "prince" : "princess") : k;
     st.jobs = (st.jobs || 0) + 1;
     st.at = Date.now();
-    try { await db.ref(`users/${n}/pet`).set(st); _st = st; } catch (e) { console.warn("[hero] job", e); }
+    try { await db.ref(`users/${n}/pet`).set(st); _st = st; paint(); }
+    catch (e) { console.warn("[hero] job", e); jobNote("저장이 안 됐어요. 잠시 뒤에 다시 눌러 주세요"); return; }
     await sync();
   }
 
@@ -525,7 +532,7 @@
         <div class="pet-row"><span>EXP</span><div class="pet-bar" title="다음 레벨까지 ${v.xp - v.curAt} / ${span}"><i style="width:${pct}%"></i></div></div>
         ${v.lvl >= MAXLV ? (nextPool(st, v.lvl).length ? `<button type="button" class="pet-btn" data-pet="next">🎉 새 영웅 부르기</button>` : ALLDONE_HTML) : ""}</div>`;
     }
-    const job = (v && v.lvl < MAXLV) ? `<div class="dex-job"><button type="button" class="dex-job-btn" data-pet="job">🔄 전직하기</button><small>레벨은 그대로, 직업만 랜덤으로 바뀌어요</small></div>` : "";
+    const job = (v && v.lvl < MAXLV) ? `<div class="dex-job"><button type="button" class="dex-job-btn${jobArmedNow() ? " on" : ""}" data-pet="job">${jobArmedNow() ? "정말요? 한 번 더 누르면 바뀌어요!" : "🔄 전직하기"}</button><small>${esc(_jobMsg) || "레벨은 그대로, 직업만 랜덤으로 바뀌어요"}</small></div>` : "";
     /* ② 도감 */
     const tiles = PICKS.map(k => {
       const c = dex[k];
