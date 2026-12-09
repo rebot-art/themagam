@@ -56,7 +56,9 @@
   const SICK_AT   = 4;   //                      → 쓰러짐
   const RUN_AT    = 7;   // 점수 없는 날이 이어져 마지막 먹은 날로부터 N일 → 모험을 떠남
   const LOOKBACK  = 45;  // 오래 비웠어도 최대 이만큼만 거슬러 읽음
-  const XP_UNIT   = 15;  // 레벨 L 에 닿는 누적 xp = XP_UNIT × (L-1)²  (2026-12-07 콩: 30 → 15 로 절반 — 만렙까지 너무 길어서)
+  const XP_UNIT   = 15;  // Lv.1~XP_FLAT_FROM : 레벨 L 에 닿는 누적 xp = XP_UNIT × (L-1)²  (2026-12-07 콩: 30 → 15 로 절반 — 만렙까지 너무 길어서)
+  const XP_FLAT_FROM = 6;   // 2026-12-09 콩: 후반 텀 줄이기 — 이 레벨부터는 한 레벨에 XP_FLAT 점씩 일정 (하루 125점 꽉 채우면 Lv.25 까지 약 4주)
+  const XP_FLAT   = 165;    //   (Lv.6→7 에 드는 점수와 같은 값이라 곡선이 매끄럽고, Lv.1~6 은 예전과 똑같아 이미 키운 영웅의 레벨이 내려가지 않습니다)
   const STAGE_AT  = [1, 3, 6, 10, 15, 25];   // 승급(모습이 바뀌는) 레벨
   const HP_BY_GAP = [10, 10, 6, 4, 2, 1, 1]; // 며칠 굶었나 → HP (칸 수 10)
   /* 채팅에 알리는 레벨 */
@@ -296,8 +298,9 @@
   const addDays = (k, n) => { const [y, m, d] = k.split("-").map(Number); return dk(new Date(y, m - 1, d + n)); };
   const diff = (a, b) => dayNum(a) - dayNum(b);
 
-  const levelOf = (xp) => Math.floor(Math.sqrt(Math.max(0, xp) / XP_UNIT)) + 1;
-  const needFor = (L) => XP_UNIT * (L - 1) * (L - 1);
+  const XP_BASE = XP_UNIT * (XP_FLAT_FROM - 1) * (XP_FLAT_FROM - 1);   // Lv.XP_FLAT_FROM 에 닿는 점수 (375)
+  const levelOf = (xp) => { xp = Math.max(0, xp); return xp < XP_BASE ? Math.floor(Math.sqrt(xp / XP_UNIT)) + 1 : XP_FLAT_FROM + Math.floor((xp - XP_BASE) / XP_FLAT); };
+  const needFor = (L) => L <= XP_FLAT_FROM ? XP_UNIT * (L - 1) * (L - 1) : XP_BASE + (L - XP_FLAT_FROM) * XP_FLAT;
   const stageIdx = (lvl) => { let k = 0; STAGE_AT.forEach((a, i) => { if (lvl >= a) k = i; }); return k; };
   const stageOf = (lvl, ln) => { const i = stageIdx(lvl); return { i, name: lineOf(ln).names[i] }; };
 
@@ -466,6 +469,38 @@
     await sync();
   }
 
+  /* ---------- 🔄 전직 (콩 2026-12-09) ----------
+     키우다가 다른 모습이 궁금해지면 **레벨·점수는 그대로** 두고 직업(라인)만 바꿉니다. 뽑기는 랜덤.
+     · 바꾸기 전 직업의 최고 레벨은 도감에 먼저 남깁니다 (markDex)
+     · 만렙(Lv.25)이면 못 바꿉니다 — 그때는 [새 영웅 부르기] 가 있어요 (전직으로 도감 '완성'을 쉽게 채우지 못하게)
+     · 한 번 눌러서는 확인만 (실수 방지), 서버 쓰기는 이때 한 번뿐 */
+  const jobPool = (st) => {
+    const cur = sceneOf(st.ln), done = doneOf(st);
+    let p = PICKS.filter(k => k !== cur && !done[k]);
+    if (!p.length) p = PICKS.filter(k => k !== cur);
+    return p;
+  };
+  let _jobArmed = 0;
+  async function changeJob() {
+    const n = nick(); if (!isOpen() || !n || !window.db || !_st || _st.gone) return;
+    const v = view(); if (v.lvl >= MAXLV) return;
+    if (Date.now() - _jobArmed > 5000) {
+      _jobArmed = Date.now();
+      document.querySelectorAll("[data-pet='job']").forEach(b => { b.textContent = "정말요? 한 번 더 누르면 다른 직업으로 바뀌어요 (레벨은 그대로)"; });
+      setTimeout(() => { if (_jobArmed) document.querySelectorAll("[data-pet='job']").forEach(b => { b.textContent = "🔄 전직하기"; }); }, 5200);
+      return;
+    }
+    _jobArmed = 0;
+    const st = Object.assign({}, _st);
+    markDex(st, v.lvl);
+    const pool = jobPool(st), k = pool[Math.floor(Math.random() * pool.length)];
+    st.ln = k === "royal" ? (Math.random() < 0.5 ? "prince" : "princess") : k;
+    st.jobs = (st.jobs || 0) + 1;
+    st.at = Date.now();
+    try { await db.ref(`users/${n}/pet`).set(st); _st = st; } catch (e) { console.warn("[hero] job", e); }
+    await sync();
+  }
+
   function dexHtml() {
     if (!isOpen()) return "";
     if (!_loaded) return `<div class="dex-box"><p class="dex-note">불러오는 중…</p></div>`;
@@ -482,7 +517,7 @@
     else {
       const stages = STAGE_AT.map((at, i) => {
         const on = v.lvl >= at, now = v.stage.i === i;
-        return `<div class="dex-st${on ? "" : " dex-sil"}${now ? " dex-now" : ""}"><div class="dex-sp">${heroSvg(st.ln, i, "ok")}</div><b>${on ? esc(lineOf(st.ln).names[i]) : "???"}</b><small>Lv.${at}${i === 0 ? "~" : "+"}</small></div>`;
+        return `<div class="dex-st${on ? "" : " dex-sil"}${now ? " dex-now" : ""}"><div class="dex-sp">${heroSvg(st.ln, i, "ok")}</div><b>${on ? esc(lineOf(st.ln).names[i]) : "???"}</b><small>Lv.${at}${i === 0 ? "~" : i === STAGE_AT.length - 1 ? "" : "+"}</small></div>`;
       }).join("");
       const span = Math.max(1, v.nextAt - v.curAt), pct = Math.max(0, Math.min(100, Math.round((v.xp - v.curAt) / span * 100)));
       cur = `<div class="dex-cur"><div class="dex-cur-h">지금 키우는 영웅 <b>Lv.${v.lvl} ${esc(v.stage.name)}</b>${st.rounds ? ` · ${st.rounds + 1}번째 영웅` : ""}</div>
@@ -490,6 +525,7 @@
         <div class="pet-row"><span>EXP</span><div class="pet-bar" title="다음 레벨까지 ${v.xp - v.curAt} / ${span}"><i style="width:${pct}%"></i></div></div>
         ${v.lvl >= MAXLV ? (nextPool(st, v.lvl).length ? `<button type="button" class="pet-btn" data-pet="next">🎉 새 영웅 부르기</button>` : ALLDONE_HTML) : ""}</div>`;
     }
+    const job = (v && v.lvl < MAXLV) ? `<div class="dex-job"><button type="button" class="dex-job-btn" data-pet="job">🔄 전직하기</button><small>레벨은 그대로, 직업만 랜덤으로 바뀌어요</small></div>` : "";
     /* ② 도감 */
     const tiles = PICKS.map(k => {
       const c = dex[k];
@@ -499,7 +535,7 @@
       return `<div class="dex-tile${done ? " dex-done" : ""}"><div class="dex-sp">${heroSvg(c.ln || k, stg, "ok")}</div><b>${names[k]}${done ? " ✨" : ""}</b><small>${done ? "완성 · " : "최고 "}Lv.${c.b}</small></div>`;
     }).join("");
     return `<div class="dex-box"><h4 class="dex-h">🎮 my hero 도감 <small>${metN}/${PICKS.length} 만남 · ${doneN} 완성</small></h4>${cur}<div class="dex-grid">${tiles}</div>
-      <p class="dex-note">Lv.${MAXLV}을 찍으면 도감에 완성으로 남고, 새 영웅은 아직 완성 못 한 라인에서 랜덤으로 와요. 모두 완성하면 새 라인이 생길 때까지 기다려요.</p></div>`;
+      <p class="dex-note">Lv.${MAXLV}을 찍으면 도감에 완성으로 남고, 새 영웅은 아직 완성 못 한 라인에서 랜덤으로 와요. 모두 완성하면 새 라인이 생길 때까지 기다려요.</p>${job}</div>`;
   }
   window.petDexHtml = dexHtml;
 
@@ -798,11 +834,13 @@
         </table>
         <p>하루에 최대 <b>${maxDay}점</b>까지 받아요. 상한이 있어서 밤새 켜 두거나 도배해도 무한히 오르지 않아요. 오늘 번 점수는 바로 카드에 보이고, 하루가 끝나면 확정돼요.</p>
         <p class="pet-man-h">⬆ 레벨과 승급</p>
-        <p>쌓인 총점이 <b>${XP_UNIT} × (레벨−1)²</b> 에 닿으면 그 레벨이 돼요. 모습이 바뀌는 때는 아래와 같아요.</p>
+        <p>쌓인 총점이 다음 레벨의 점수에 닿으면 레벨이 올라요. Lv.${XP_FLAT_FROM}까지는 점점 조금씩 더 필요하고, <b>Lv.${XP_FLAT_FROM + 1}부터는 한 레벨에 ${XP_FLAT}점씩</b> 일정해요. 모습이 바뀌는 때는 아래와 같아요.</p>
         <table class="pet-man-t"><tr><td>레벨</td><td>필요한 총점</td><td>${L ? "내 모습" : "모습"}</td></tr>${lv}</table>
         <p>레벨이 오를 때마다 채팅에 알려요. 모습이 바뀌는 Lv.${STAGE_AT.slice(1).join(" · ")}에서는 그림과 함께 크게, 나머지는 작은 한 줄로 떠요. 마지막 모습이 된 뒤에도 레벨은 계속 올라가요.</p>
         <p class="pet-man-h">💤 쉬면 어떻게 돼요?</p>
         <p>점수를 못 받은 지 <b>${HUNGRY_AT}일</b> → 배고파요 (HP가 줄어요)<br><b>${SICK_AT}일</b> → 쓰러져요<br><b>${RUN_AT}일</b> → 모험을 떠나요 (점수는 0부터 새로, 최고 레벨 기록은 남아요)<br>글을 쓰면 그날 바로 기운을 차려요!</p>
+        <p class="pet-man-h">🔄 다른 모습이 궁금하면</p>
+        <p>나의 작업 › my hero 탭 맨 아래 <b>[전직하기]</b> 로 직업을 바꿀 수 있어요. 레벨과 점수는 그대로예요! (랜덤 · Lv.${MAXLV}에 닿으면 [새 영웅 부르기]를 써요)</p>
         <p class="pet-man-h">🎲 처음 시작할 때</p>
         <p>왕족(왕자·공주) · 용사 · 마법사 · 기사 · 사제 · 백성 · 해적 · 닌자 · 탐험가 · 요정 · 마녀 중 한 라인이 <b>랜덤</b>으로 정해져요.</p>
         <p class="pet-man-note">내 캐릭터 카드는 나만 볼 수 있어요. 승급 소식만 채팅창에 떠요.</p>
@@ -822,6 +860,7 @@
       if (e.target.closest("#dock-pill-pet")) { window.togglePetCard(); return; }
       if (e.target.closest("[data-pet='egg']")) { giveEgg(); return; }
       if (e.target.closest("[data-pet='next']")) { nextHero(); return; }
+      if (e.target.closest("[data-pet='job']")) { changeJob(); return; }
       if (e.target.closest(".pet-card") && !e.target.closest("button")) manual();   // 카드를 누르면 설명서
     });
     syncPill();

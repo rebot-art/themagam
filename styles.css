@@ -13694,3 +13694,9 @@ html:not(.hero-open) .mw-tab[data-mw-tab="hero"]{ display: none !important; }
 .dl-chnote{ margin-top: 6px; padding: 4px 8px; border-radius: 8px; background: var(--surface-2, rgba(0,0,0,.05)); font-size: var(--fs-xs); color: var(--muted-strong); }
 .dl-chnote.warn{ background: rgba(229,72,77,.10); color: var(--danger); }
 .deadline-board select[data-dl-f]{ width: 100%; }
+
+/* 🔄 전직 (2026-12-09) — my hero 탭 맨 아래, 작게 */
+.dex-job{ margin: 16px 0 2px; text-align: center; }
+.dex-job-btn{ font: inherit; font-size: 11px; padding: 3px 10px; border-radius: 999px; cursor: pointer; border: 1px dashed var(--border); background: transparent; color: var(--muted); }
+.dex-job-btn:hover{ background: rgba(0,0,0,.05); color: var(--text); }
+.dex-job small{ display: block; margin-top: 4px; font-size: 10px; color: var(--muted); }
