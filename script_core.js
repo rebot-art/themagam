@@ -290,6 +290,12 @@ window.AppSession = AppSession;
     } catch (e) { return false; }
   }
 
+  /* 👋 입장·퇴장을 "○○님 입장!" 카드로 보낼지 (2026-12-09 콩 신고 — 예전 문구 줄이 카드와 섞여 떴어요)
+     인사 규칙(script_greet.js)은 켜져 있는 게 기본인데, 그 스크립트가 늦게 뜨거나 못 뜬 화면(옛 주소·불러오기 실패)에서는
+     window.greetOn 이 없어서 "예전 문구"로 나가 버렸습니다. 이제는 **함수가 없으면 카드가 기본**이고,
+     스크립트가 있어 '꺼짐'이라고 답할 때만 예전 문구로 갑니다. */
+  const 카드로 = () => { try { return typeof window.greetOn === "function" ? !!window.greetOn() : true; } catch (e) { return true; } };
+
   async function _writeJoinSystemMessageOnce() {
     if (조용히드나드나()) return;
     const sid = _ensureSessionId();
@@ -306,7 +312,7 @@ window.AppSession = AppSession;
     /* 👋 인사 규칙(script_greet.js) — 켜져 있으면 "○○님 입장!" 카드로 보냅니다.
        꺼져 있으면(본방 시험 전) 예전 문구 그대로예요. */
     try {
-      if (window.greetOn?.()) { payload.msg = `${myNick}님 입장!`; payload.gk = "in"; }
+      if (카드로()) { payload.msg = `${myNick}님 입장!`; payload.gk = "in"; }
     } catch (e) {}
 
     await db.ref(`messages/${key}`).set(payload);
@@ -332,7 +338,7 @@ window.AppSession = AppSession;
       sid
     };
     /* 👋 인사 규칙(script_greet.js)이 켜져 있으면 입장 카드와 한 쌍인 퇴장 카드로 — 글은 그대로, 앞 이모지는 카드 아이콘이 맡습니다 */
-    try { if (window.greetOn?.()) { payload.msg = `${myNick} 작가님이 작업실을 나갔어요.`; payload.gk = "out"; } } catch (e) {}
+    try { if (카드로()) { payload.msg = `${myNick} 작가님이 작업실을 나갔어요.`; payload.gk = "out"; } } catch (e) {}
     await db.ref(`messages/${key}`).set(payload);
   }
 
@@ -845,7 +851,7 @@ window.AppSession = AppSession;
     const url = `${firebaseConfig.databaseURL}/messages/sys_leave_${sid}_${_myJoinTs || Date.now()}.json?x-http-method-override=PUT`;
     const 퇴장글 = { type: "system", msg: `👋 ${myNick} 작가님이 작업실을 나갔어요.`, time: Date.now(), leaveOf: myNick, sid, byUnload: true };
     /* 창을 닫을 때도 나가기 버튼과 같은 카드(gk:"out") — 위 _writeLeaveSystemMessageOnce 와 똑같이 맞춥니다 */
-    try { if (window.greetOn?.()) { 퇴장글.msg = `${myNick} 작가님이 작업실을 나갔어요.`; 퇴장글.gk = "out"; } } catch (e) {}
+    try { if (카드로()) { 퇴장글.msg = `${myNick} 작가님이 작업실을 나갔어요.`; 퇴장글.gk = "out"; } } catch (e) {}
     const payload = JSON.stringify(퇴장글);
 
     // ✅ [FIX] sendBeacon은 크로스오리진으로 application/json 전송이 차단됨 →
