@@ -231,6 +231,9 @@
         [`${NODE_BY}/${day}/${from}/${to}`]: true
       });
       try { window.Activity?.add("heart", `'${to}'님께 ❤️ 하트`); } catch (e) {}
+      /* 💘 my hero 하트 코인 (2026-12-10 콩) — 쏜 사람 칸에 '오늘 누구에게 쐈나'를 따로 적어 둡니다. 하트는 하루 한 사람당 한 번(서버가 막음)이라
+         같은 사람에게 두 번 셀 수 없고, 영웅이 이 칸의 개수를 세어 코인으로 더합니다. 어제 하트 판이 치워져도 남아서 날짜 접기에도 안전해요. */
+      try { db.ref(`users/${from}/heartTo/${day}/${to}`).set(true).catch(() => {}); } catch (e) {}
       try { window.useLogBump?.("h"); } catch (e) {}              // 📒 방 활동 기록 (명예 멤버 활동 점수)
     } catch (e) {
       /* 서버가 거절 = 이미 쐈다 (다른 창에서 쐈다든지). 화면만 맞춰 줍니다 */

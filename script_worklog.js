@@ -1334,6 +1334,7 @@
   const COIN_I = '<i class="tl-cn" aria-hidden="true"></i>';
   const coinOfRow = (r) => {
     if (r.k === "att") return COIN_ATT;
+    if (r.k === "heart") { try { return (window.heroHeartCoinOn?.() === true && /❤️ 하트$/.test(r.x || "")) ? 1 : 0; } catch (e) { return 0; } }   // 💘 카드 하트 1번 = 1코인 (한도 밖) — 응원 스티커는 아님
     if (r.k === "tomato") { const m = /오늘\s*(\d+)개/.exec(r.x || ""); const n = m ? +m[1] : 0; return n >= 1 && n <= COIN_POMO_CAP ? COIN_TOMATO : 0; }
     return 0;
   };
