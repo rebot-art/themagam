@@ -804,9 +804,7 @@
       <div class="pet-row"><span>HP</span><div class="pet-bar hp" title="HP ${hp} / 10"><i style="width:${hp * 10}%"></i></div></div>
       <div class="pet-row"><span>EXP</span><div class="pet-bar" title="다음 레벨까지 ${v.xp - v.curAt} / ${span}"><i style="width:${pct}%"></i></div></div>
       ${(v.lvl >= MAXLV && v.mood === "ok") ? "" : `<div class="pet-msg">${say}${v.mood !== "ok" && left > 0 ? `<small>${left}일 안에 글 쓰면 괜찮아요</small>` : ""}</div>`}
-      <div class="pet-food" title="작업 ${t.w} · 글자 ${t.c} · 뽀모 ${t.p} · 출석 ${t.a} · 공유 ${t.s || 0}${t.k ? " · 쿠폰 보너스 " + (t.bonus || 0) + "/" + t.k : ""}${t.h ? " · 하트 " + t.h : ""}">오늘 코인 🪙 <b>+${t.pts}</b></div>${t.k ? `
-      <div class="pet-food pet-cpn-line">🎟 쿠폰 한도 +${t.k} · 보너스 ${t.bonus || 0}/${t.k}${(t.bonus || 0) >= t.k ? " ✓" : ""}</div>` : ""}${t.h ? `
-      <div class="pet-food pet-cpn-line">💘 하트 코인 +${t.h} (한도와 별개)</div>` : ""}`;
+      <div class="pet-food" title="작업 ${t.w} · 글자 ${t.c} · 뽀모 ${t.p} · 출석 ${t.a} · 공유 ${t.s || 0}${t.h ? " · 하트 " + t.h : ""}${t.k ? " · 쿠폰 한도 +" + t.k + " · 보너스 " + (t.bonus || 0) + "/" + t.k : ""}">오늘 코인 🪙 <b>+${t.pts}</b>${t.k ? ` <small class="pet-cpn-mini">🎟 ${t.bonus || 0}/${t.k}${(t.bonus || 0) >= t.k ? " ✓" : ""}</small>` : ""}</div>`;
     const nextBtn = v.lvl >= MAXLV ? (nextPool(v.st, v.lvl).length ? `<button type="button" class="pet-btn" data-pet="next">🎉 새 영웅 부르기</button>` : ALLDONE_HTML) : "";
     return lite ? bgHtml(v.st.ln, v.lvl) + face + info + nextBtn : face + `<div class="pet-info">${info}${nextBtn}</div>`;   // 기본 카드: 글자 칸에 판을 깔아 배경 위에서도 잘 읽히게
   }
