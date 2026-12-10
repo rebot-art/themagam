@@ -13718,3 +13718,9 @@ html:not(.hero-open) .mw-tab[data-mw-tab="hero"]{ display: none !important; }
 :root[data-is-dark="true"] .tl-coin.tl-coupon{ background: #5b1f3b; color: #ffd0e4; }
 :root[data-is-dark="true"] .tl-coin.tl-coupon::before{ border-right-color: #5b1f3b; }
 .declaration-msg.pet-msg-card.pet-cpn{ border-color: rgba(226,98,150,.45); background: rgba(226,98,150,.08); }
+
+/* 🏁 코인 최대치 달성 말풍선 (2026-12-10 콩) */
+.tl-coin.tl-max{ background: #D9F0D4; color: #1f5a2a; }
+.tl-coin.tl-max::before{ border-right-color: #D9F0D4; }
+:root[data-is-dark="true"] .tl-coin.tl-max{ background: #24462a; color: #cdeccb; }
+:root[data-is-dark="true"] .tl-coin.tl-max::before{ border-right-color: #24462a; }

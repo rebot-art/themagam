@@ -1338,6 +1338,8 @@
     return 0;
   };
   const coinBubble = (n) => `<span class="tl-coin">${COIN_I}${n}코인 획득!</span>`;
+  /* 🏁 항목별 하루 한도(작업 50·글자수 30·뽀모 36·화면 공유 4)를 채운 순간 한 번 — 이후엔 코인 말풍선이 안 뜸 (2026-12-10 콩) */
+  const maxBubble = (label) => `<span class="tl-coin tl-max">★ ${label} 코인 최대치 달성!</span>`;
   /* 🎟 코인 쿠폰 (2026-12-10) — script_pet.js 가 하루 코인을 다 채운 순간 Activity.add("coupon", "코인 쿠폰 +15") 로 적습니다 */
   const couponBubble = (n) => `<span class="tl-coin tl-coupon"><span class="tl-ic">${ICON.coupon}</span>쿠폰 +${n}코인 획득!</span>`;
   const workCoins = (segs, upTo, day) => Math.min(COIN_WORK_CAP, Math.floor(workIn(segs, upTo, day) / 60000 / COIN_WORK_MIN));
@@ -1367,9 +1369,9 @@
     const lastH = isToday ? new Date(now).getHours() : 23;   // 오늘은 지금 시각까지만 — 맨 아래가 늘 '지금'
     const coinOn = coinsOn(day);
     /* 🖥 화면 공유: 켜 둔 30분마다 1코인(하루 4코인까지) — '종료' 줄에, 그 공유로 새로 늘어난 코인만 */
-    const shareCoin = {};
+    const shareCoin = {}, shareMax = {};
     /* ✍ 글자 수: 200자마다 1코인(하루 6000자·30코인까지) — 기록 줄에, 그 기록으로 새로 늘어난 코인만. 삭제는 깎기만 하고 알리지 않음 */
-    const charCoin = {};
+    const charCoin = {}, charMax = {};
     if (coinOn) {
       let tot = 0;
       ev.forEach(r => {
@@ -1379,7 +1381,7 @@
         const prev = Math.floor(Math.min(COIN_CHAR_CAP, tot) / COIN_CHAR);
         tot = r.k === "wl" ? tot + n : Math.max(0, tot - n);
         const now0 = Math.floor(Math.min(COIN_CHAR_CAP, tot) / COIN_CHAR);
-        if (r.k === "wl" && now0 > prev) charCoin[r.t] = now0 - prev;
+        if (r.k === "wl" && now0 > prev) { charCoin[r.t] = now0 - prev; if (now0 >= COIN_CHAR_CAP / COIN_CHAR) charMax[r.t] = true; }
       });
     }
     if (coinOn) {
@@ -1391,7 +1393,7 @@
           const prev = Math.floor(Math.min(COIN_SHARE_CAP_MIN, cum) / COIN_SHARE_MIN);
           cum += Math.floor((r.t - st0) / 60000); st0 = 0;
           const now0 = Math.floor(Math.min(COIN_SHARE_CAP_MIN, cum) / COIN_SHARE_MIN);
-          if (now0 > prev) shareCoin[r.t] = now0 - prev;
+          if (now0 > prev) { shareCoin[r.t] = now0 - prev; if (now0 >= COIN_SHARE_CAP_MIN / COIN_SHARE_MIN) shareMax[r.t] = true; }
         }
       });
     }
@@ -1420,10 +1422,11 @@
         const chip = `<span class="tl-chip tl-chip-${esc(r.k)}"><em>${hm(r.t)}</em><span class="tl-ic">${ICON[r.k] || ICON.info}</span>${esc(r.x)}</span>`;
         if (r.k === "coupon") { const m = /\+(\d+)/.exec(r.x || ""); return { t: r.t, h: `<div class="tl-line">${chip}${m ? couponBubble(+m[1]) : ""}</div>` }; }
         const cn = coinOn ? (coinOfRow(r) || (r.k === "share" && shareCoin[r.t]) || (r.k === "wl" && charCoin[r.t]) || 0) : 0;
-        return { t: r.t, h: cn ? `<div class="tl-line">${chip}${coinBubble(cn)}</div>` : chip };
+        const mxL = !cn ? "" : r.k === "tomato" ? (/오늘\s*(\d+)개/.exec(r.x || "") || [])[1] == COIN_POMO_CAP ? "뽀모" : "" : (r.k === "share" && shareMax[r.t]) ? "화면 공유" : (r.k === "wl" && charMax[r.t]) ? "글자수" : "";
+        return { t: r.t, h: cn ? `<div class="tl-line">${chip}${coinBubble(cn)}${mxL ? maxBubble(mxL) : ""}</div>` : chip };
       });
       const wc = coinNew(k);       // 지난 한 시간 작업 코인 — 정각마다 한 번에
-      if (wc > 0 && !future) chipItems.push({ t: hs, h: `<div class="tl-line"><span class="tl-chip tl-chip-wcoin"><em>${two(k)}:00</em><span class="tl-ic">${ICON.pomo}</span>${two(k - 1)}시 작업</span>${coinBubble(wc)}</div>` });
+      if (wc > 0 && !future) chipItems.push({ t: hs, h: `<div class="tl-line"><span class="tl-chip tl-chip-wcoin"><em>${two(k)}:00</em><span class="tl-ic">${ICON.pomo}</span>${two(k - 1)}시 작업</span>${coinBubble(wc)}${cAt(k) >= COIN_WORK_CAP ? maxBubble("작업 시간") : ""}</div>` });
       const mkItems = mkH.map(m => ({ t: m.t, h: (() => {
         if (m.kind === "gap") return `<div class="tl-mark"><i class="tl-dot" style="background:#B0B4BA"></i>${esc(m.text)}</div>`;
         const tag = m.extra === "auto-away" ? `<span class="tl-auto">자동 감지 · 무입력 → 자리비움</span>`
