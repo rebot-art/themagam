@@ -343,8 +343,8 @@
       + Math.max(0, Math.max(0, Number(ps) || 0) * FOOD.pomoPt - p) + Math.max(0, Math.floor(Math.max(0, Number(sm) || 0) / FOOD.shareMinPerPt) - s);
     let bonus = 0;
     if (k > 0) {
-      const cs = _st, sn = (cs && cs.cpn === day) ? (typeof cs.cpo === "number" ? cs.cpo : -1) : (day === dk() ? o : 0);   // 아직 안 받은 오늘은 보너스 0 (받는 순간 도장)
-      bonus = sn < 0 ? k : Math.min(k, Math.max(0, o - sn));   // sn<0 = 쿠폰을 '바로 지급' 방식으로 이미 받은 날(도장 cpo 없음) → 받은 코인 k 를 그대로 인정 (콩: 이미 올라간 코인 유지)
+      const cs = _st, sn = (cs && cs.cpn === day && typeof cs.cpo === "number") ? cs.cpo : (day === dk() ? o : 0);   // 도장(cpo)이 없는 오늘(아직 안 받음·옛 방식으로 받음)은 보너스 0 — 지금부터 새로 쌓음 (콩: 옛 +20 은 사라져도 됨)
+      bonus = Math.min(k, Math.max(0, o - sn));
     }
     return { w, c, p, a, s, k, o, bonus, pts: base + bonus };
   }
@@ -399,6 +399,7 @@
       if (!st.gone && _today.pts > 0 && st.fed !== today) { st.fed = today; changed = true; }
       /* 🎟 오늘 쿠폰이 나왔는데 아직 안 알렸으면 — 한 번만 (여러 기기가 동시에 봐도 한 곳만 알림) */
       if (!st.gone && _today.k > 0 && st.cpn !== today) { _st = st; st.cpo = _today.o; await claimCoupon(n, today, _today.k, _today.o); st.cpn = today; changed = true; }
+      else if (!st.gone && _today.k > 0 && st.cpn === today && typeof st.cpo !== "number") { st.cpo = _today.o; changed = true; }   // 옛 방식으로 받은 오늘 쿠폰 — 지금까지 넘긴 분량을 도장 찍고 새로 시작
       /* 승급 알림 */
       _st = st;
       const v = view();
@@ -436,6 +437,7 @@
       const before = _today ? _today.pts : 0, lv0 = view().lvl;
       _today = await foodOf(dk(), n);
       if (_today.k > 0 && _st.cpn !== dk()) { const d0 = dk(); _st.cpn = d0; _st.cpo = _today.o; claimCoupon(n, d0, _today.k, _today.o); }
+      else if (_today.k > 0 && _st.cpn === dk() && typeof _st.cpo !== "number") { _st.cpo = _today.o; try { db.ref(`users/${n}/pet/cpo`).set(_today.o); } catch (e) {} }
       if (_today.pts !== before) {
         if (view().lvl !== lv0) { _tickBusy = false; await sync(); return; }   // 레벨이 바뀌면 승급 알림까지 정식으로
         paint();
