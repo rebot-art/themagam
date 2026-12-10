@@ -1167,6 +1167,7 @@
     info: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/></svg>',
   };
   ICON.memo = ICON.wl;
+  ICON.coupon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-2a2 2 0 0 0 0-4z"/><path d="M14 6v2.5M14 11v2M14 15.5V18"/></svg>';
   ICON.out = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>';
   ICON.tomato = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13.5" r="7.5"/><path d="M12 6c-.5-1.5-1.5-2.5-3-3"/><path d="M12 6c.5-1.5 1.5-2.5 3-3"/></svg>';
   ICON.pomo = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg>';
@@ -1337,6 +1338,8 @@
     return 0;
   };
   const coinBubble = (n) => `<span class="tl-coin">${COIN_I}${n}코인 획득!</span>`;
+  /* 🎟 코인 쿠폰 (2026-12-10) — script_pet.js 가 하루 코인을 다 채운 순간 Activity.add("coupon", "코인 쿠폰 +15") 로 적습니다 */
+  const couponBubble = (n) => `<span class="tl-coin tl-coupon"><span class="tl-ic">${ICON.coupon}</span>쿠폰 +${n}코인 획득!</span>`;
   const workCoins = (segs, upTo, day) => Math.min(COIN_WORK_CAP, Math.floor(workIn(segs, upTo, day) / 60000 / COIN_WORK_MIN));
   function board(day) {
     const T = window.TimeLog, now = Date.now(), ds = dayStart(day), isToday = day === dayOf(now);
@@ -1415,6 +1418,7 @@
       }).join("");
       const chipItems = evH.map(r => {
         const chip = `<span class="tl-chip tl-chip-${esc(r.k)}"><em>${hm(r.t)}</em><span class="tl-ic">${ICON[r.k] || ICON.info}</span>${esc(r.x)}</span>`;
+        if (r.k === "coupon") { const m = /\+(\d+)/.exec(r.x || ""); return { t: r.t, h: `<div class="tl-line">${chip}${m ? couponBubble(+m[1]) : ""}</div>` }; }
         const cn = coinOn ? (coinOfRow(r) || (r.k === "share" && shareCoin[r.t]) || (r.k === "wl" && charCoin[r.t]) || 0) : 0;
         return { t: r.t, h: cn ? `<div class="tl-line">${chip}${coinBubble(cn)}</div>` : chip };
       });

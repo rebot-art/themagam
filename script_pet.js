@@ -52,6 +52,7 @@
     attendPt: 5,                             // 출석
     shareMinPerPt: 30, shareDayCapMin: 120   // 화면 공유 — 동시에 8명만 켤 수 있어 공평하게 아주 조금만 (콩 2026-12-07)
   };
+  const COUPON_AT = Math.floor(FOOD.workDayCapMin / FOOD.workMinPerPt) + Math.floor(FOOD.charDayCap / FOOD.charPerPt) + FOOD.pomoDayCap * FOOD.pomoPt + Math.floor(FOOD.shareDayCapMin / FOOD.shareMinPerPt) + FOOD.attendPt;   // 하루 최대 코인 (125)
   const HUNGRY_AT = 2;   // 마지막으로 먹은 지 N일 → 배고픔
   const SICK_AT   = 4;   //                      → 쓰러짐
   const RUN_AT    = 7;   // 점수 없는 날이 이어져 마지막 먹은 날로부터 N일 → 모험을 떠남
@@ -61,6 +62,18 @@
   const XP_FLAT   = 165;    //   (Lv.6→7 에 드는 점수와 같은 값이라 곡선이 매끄럽고, Lv.1~6 은 예전과 똑같아 이미 키운 영웅의 레벨이 내려가지 않습니다)
   const STAGE_AT  = [1, 3, 6, 10, 15, 25];   // 승급(모습이 바뀌는) 레벨
   const HP_BY_GAP = [10, 10, 6, 4, 2, 1, 1]; // 며칠 굶었나 → HP (칸 수 10)
+  /* 🎟 코인 쿠폰 (2026-12-10 콩) — 하루 코인을 **상한(125)까지 다 채우면** 그날 쿠폰 1장이 바로 나옵니다 (하루 1장).
+     +10 / +15 / +20 / +25 — 큰 쿠폰일수록 드물게. 같은 날은 새로고침·다른 기기에서도 **같은 결과**(닉+날짜로 정해짐).
+     쿠폰 코인은 영웅 점수에 그대로 더해집니다. 혼자 방(?solo=1)에서 먼저 — 본방은 window.HERO_COUPON_MAIN = true 로 엽니다. */
+  const COUPON_TABLE = [[10, 40], [15, 30], [20, 20], [25, 10]];   // [쿠폰 코인, 확률 %] — 합 100
+  const couponOn = () => window.SOLO === true || window.HERO_COUPON_MAIN === true;
+  const couponOf = (n, day) => {
+    let h = 2166136261; const s = `${n}|${day}|cpn`;
+    for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+    let r = h % 100;
+    for (const [v, p] of COUPON_TABLE) { if (r < p) return v; r -= p; }
+    return COUPON_TABLE[0][0];
+  };
   /* 채팅에 알리는 레벨 */
   const MILESTONES = [3, 6, 10, 15, 20, 25, 30, 40, 50, 75, 100];
 
@@ -322,7 +335,9 @@
     const p = Math.min(FOOD.pomoDayCap, Math.max(0, Number(ps) || 0)) * FOOD.pomoPt;
     const a = at ? FOOD.attendPt : 0;
     const s = Math.floor(Math.min(FOOD.shareDayCapMin, Math.max(0, Number(sm) || 0)) / FOOD.shareMinPerPt);
-    return { w, c, p, a, s, pts: w + c + p + a + s };
+    const base = w + c + p + a + s;
+    const k = (couponOn() && base >= COUPON_AT) ? couponOf(n, day) : 0;   // 하루 상한을 다 채웠으면 쿠폰 1장
+    return { w, c, p, a, s, k, pts: base + k };
   }
 
   /* ---------- 상태 ---------- */
@@ -373,6 +388,8 @@
       }
       _today = st.gone ? null : await foodOf(today, n);
       if (!st.gone && _today.pts > 0 && st.fed !== today) { st.fed = today; changed = true; }
+      /* 🎟 오늘 쿠폰이 나왔는데 아직 안 알렸으면 — 한 번만 (여러 기기가 동시에 봐도 한 곳만 알림) */
+      if (!st.gone && _today.k > 0 && st.cpn !== today) { _st = st; await claimCoupon(n, today, _today.k); st.cpn = today; changed = true; }
       /* 승급 알림 */
       _st = st;
       const v = view();
@@ -400,12 +417,16 @@
   /* 카드가 켜져 있는 동안 오늘 코인을 가볍게 다시 읽어 화면에 반영 (창을 껐다 켜지 않아도 됩니다) */
   let _tickBusy = false;
   async function liveTick() {
-    if (!isOpen() || !isOn() || !_st || _st.gone || _busy || _tickBusy || document.hidden) return;
+    if (!isOpen() || !_st || _st.gone || _busy || _tickBusy || document.hidden) return;
+    /* 카드를 꺼 둔 사람도, 오늘 코인이 쿠폰 문턱(상한) 가까이 왔고 쿠폰을 아직 못 받았으면 1분마다 살짝 확인합니다 (그 사람만) */
+    const nearCpn = couponOn() && _today && _today.pts >= COUPON_AT - 20 && _st.cpn !== dk();
+    if (!isOn() && !nearCpn) return;
     const n = nick(); if (!n || !window.db) return;
     _tickBusy = true;
     try {
       const before = _today ? _today.pts : 0, lv0 = view().lvl;
       _today = await foodOf(dk(), n);
+      if (_today.k > 0 && _st.cpn !== dk()) { const d0 = dk(); _st.cpn = d0; claimCoupon(n, d0, _today.k); }
       if (_today.pts !== before) {
         if (view().lvl !== lv0) { _tickBusy = false; await sync(); return; }   // 레벨이 바뀌면 승급 알림까지 정식으로
         paint();
@@ -414,6 +435,18 @@
     finally { _tickBusy = false; }
   }
   window.addEventListener("focus", () => { setTimeout(liveTick, 300); });
+
+  /* 🎟 쿠폰 받기 — 한 곳만 성공하도록 서버에 '오늘 받음' 도장을 먼저 찍고(트랜잭션), 성공한 곳만 채팅·타임라인에 알립니다 */
+  async function claimCoupon(n, day, v) {
+    try {
+      const r = await db.ref(`users/${n}/pet/cpn`).transaction(cur => cur === day ? undefined : day);
+      if (!r || !r.committed) return false;
+      const lvl = view().lvl, ln = (_st && _st.ln) || "hero", s = stageOf(lvl, ln), L = lineOf(ln);
+      window.db.ref("messages").push({ type: "pet", user: n, pet: L.icon, ln, stg: s.i, lvl, cpn: v, msg: `${n}님이 하루 코인 ${COUPON_AT}을 모아 🎟 코인 쿠폰 +${v}을 받았어요!`, time: Date.now() });
+      try { window.Activity?.add("coupon", `코인 쿠폰 +${v}`, { key: `cpn-${day}` }); } catch (e) {}
+      return true;
+    } catch (e) { console.warn("[hero] coupon", e); return false; }
+  }
 
   function announce(n, lvl, ln, big) {
     try {
@@ -464,7 +497,7 @@
     const st = Object.assign({}, _st);
     markDex(st, v.lvl);
     const today = dk();
-    const next = { ln: randomLine(doneNow(st, v.lvl)), born: today, xp: 0, sync: addDays(today, -1), fed: today, ann: 1, best: Math.max(st.best || 1, v.lvl), runs: st.runs || 0, rounds: (st.rounds || 0) + 1, gone: false, dex: st.dex, z: { d: today, p: _today ? _today.pts : 0 }, at: Date.now() };   // z: 오늘 이미 번 점수는 옛 영웅 몫 (전직과 같은 규칙)
+    const next = { ln: randomLine(doneNow(st, v.lvl)), born: today, xp: 0, sync: addDays(today, -1), fed: today, ann: 1, best: Math.max(st.best || 1, v.lvl), runs: st.runs || 0, rounds: (st.rounds || 0) + 1, gone: false, dex: st.dex, z: { d: today, p: _today ? _today.pts : 0 }, ...cpnOf(_st), at: Date.now() };   // z: 오늘 이미 번 점수는 옛 영웅 몫 (전직과 같은 규칙)
     try { await db.ref(`users/${n}/pet`).set(next); _st = next; _today = null; } catch (e) { console.warn("[hero] next", e); }
     await sync();
   }
@@ -489,6 +522,7 @@
     st.dex = Object.assign({}, st.dex);
     st.dex[k] = Object.assign({}, st.dex[k], { b: Math.max((st.dex[k] || {}).b || 0, v.lvl), ln: st.ln, x: v.xp });
   };
+  const cpnOf = (st) => (st && st.cpn) ? { cpn: st.cpn } : {};   // 오늘 쿠폰 받은 도장은 영웅을 바꿔도 이어간다 (undefined 는 서버가 거부하므로 있을 때만)
   const savedXp = (c) => (c && c.x != null) ? c.x : needFor((c && c.b) || 1);   // 옛 기록(x 없음)은 '최고 레벨에 닿은 점수'로
   /* 도감에서 고른 영웅으로 바꾸기 / 영웅 하나만 리셋 — 둘 다 한 번 더 눌러야 실행(5초) */
   let _arm = { k: "", t: 0 };
@@ -505,7 +539,7 @@
     const old = Object.assign({}, _st);
     stash(old, v);                                           // 지금 영웅은 진행 그대로 저장
     const x = savedXp(c), today = dk();
-    const st = { ln: c.ln || (k === "royal" ? "princess" : k), born: today, xp: x, sync: addDays(today, -1), fed: today, ann: levelOf(x), best: Math.max(old.best || 1, v.lvl), runs: old.runs || 0, rounds: old.rounds || 0, jobs: (old.jobs || 0) + 1, gone: false, dex: old.dex, z: { d: today, p: _today ? _today.pts : 0 }, at: Date.now() };
+    const st = { ln: c.ln || (k === "royal" ? "princess" : k), born: today, xp: x, sync: addDays(today, -1), fed: today, ann: levelOf(x), best: Math.max(old.best || 1, v.lvl), runs: old.runs || 0, rounds: old.rounds || 0, jobs: (old.jobs || 0) + 1, gone: false, dex: old.dex, z: { d: today, p: _today ? _today.pts : 0 }, ...cpnOf(_st), at: Date.now() };
     try { await db.ref(`users/${n}/pet`).set(st); _st = st; paint(); }
     catch (e) { console.warn("[hero] pick", e); jobNote("저장이 안 됐어요. 잠시 뒤에 다시 눌러 주세요"); return; }
     await sync();
@@ -522,7 +556,7 @@
     try {
       if (k !== curK) { await db.ref(`users/${n}/pet/dex/${k}`).set(dex[k]); _st = Object.assign({}, _st, { dex }); paint(); return; }   // 저장해 둔 영웅 하나만
       const today = dk();
-      const st = { ln: _st.ln, born: today, xp: 0, sync: addDays(today, -1), fed: today, ann: 1, best: _st.best || 1, runs: _st.runs || 0, rounds: _st.rounds || 0, jobs: _st.jobs || 0, gone: false, dex, z: { d: today, p: _today ? _today.pts : 0 }, at: Date.now() };
+      const st = { ln: _st.ln, born: today, xp: 0, sync: addDays(today, -1), fed: today, ann: 1, best: _st.best || 1, runs: _st.runs || 0, rounds: _st.rounds || 0, jobs: _st.jobs || 0, gone: false, dex, z: { d: today, p: _today ? _today.pts : 0 }, ...cpnOf(_st), at: Date.now() };
       await db.ref(`users/${n}/pet`).set(st); _st = st; paint();
     } catch (e) { console.warn("[hero] reset", e); jobNote("저장이 안 됐어요. 잠시 뒤에 다시 눌러 주세요"); return; }
     await sync();
@@ -549,7 +583,7 @@
     const pool = jobPool(old), k = pool[Math.floor(Math.random() * pool.length)];
     const ln = k === "royal" ? (Math.random() < 0.5 ? "prince" : "princess") : k;
     const today = dk();
-    const st = { ln, born: today, xp: 0, sync: addDays(today, -1), fed: today, ann: 1, best: Math.max(old.best || 1, v.lvl), runs: old.runs || 0, rounds: (old.rounds || 0) + 1, jobs: (old.jobs || 0) + 1, gone: false, dex: old.dex, z: { d: today, p: _today ? _today.pts : 0 }, at: Date.now() };
+    const st = { ln, born: today, xp: 0, sync: addDays(today, -1), fed: today, ann: 1, best: Math.max(old.best || 1, v.lvl), runs: old.runs || 0, rounds: (old.rounds || 0) + 1, jobs: (old.jobs || 0) + 1, gone: false, dex: old.dex, z: { d: today, p: _today ? _today.pts : 0 }, ...cpnOf(_st), at: Date.now() };
     try { await db.ref(`users/${n}/pet`).set(st); _st = st; paint(); }
     catch (e) { console.warn("[hero] job", e); jobNote("저장이 안 됐어요. 잠시 뒤에 다시 눌러 주세요"); return; }
     await sync();
@@ -602,7 +636,7 @@
     const n = nick();
     if (!isOpen() || !n || !window.db) return;
     const today = dk(), old = _st || {};
-    const st = { ln: randomLine(doneOf(old)), born: today, xp: 0, sync: addDays(today, -1), fed: today, ann: 1, best: old.best || 1, runs: old.runs || 0, gone: false, at: Date.now() };
+    const st = { ln: randomLine(doneOf(old)), born: today, xp: 0, sync: addDays(today, -1), fed: today, ann: 1, best: old.best || 1, runs: old.runs || 0, gone: false, ...cpnOf(old), at: Date.now() };
     if (old.dex) st.dex = old.dex;
     if (old.rounds) st.rounds = old.rounds;
     try { await db.ref(`users/${n}/pet`).set(st); _st = st; } catch (e) { console.warn("[hero] start", e); }
@@ -751,7 +785,7 @@
       <div class="pet-row"><span>HP</span><div class="pet-bar hp" title="HP ${hp} / 10"><i style="width:${hp * 10}%"></i></div></div>
       <div class="pet-row"><span>EXP</span><div class="pet-bar" title="다음 레벨까지 ${v.xp - v.curAt} / ${span}"><i style="width:${pct}%"></i></div></div>
       ${(v.lvl >= MAXLV && v.mood === "ok") ? "" : `<div class="pet-msg">${say}${v.mood !== "ok" && left > 0 ? `<small>${left}일 안에 글 쓰면 괜찮아요</small>` : ""}</div>`}
-      <div class="pet-food" title="작업 ${t.w} · 글자 ${t.c} · 뽀모 ${t.p} · 출석 ${t.a} · 공유 ${t.s || 0}">오늘 코인 🪙 <b>+${t.pts}</b></div>`;
+      <div class="pet-food" title="작업 ${t.w} · 글자 ${t.c} · 뽀모 ${t.p} · 출석 ${t.a} · 공유 ${t.s || 0}${t.k ? " · 쿠폰 " + t.k : ""}">오늘 코인 🪙 <b>+${t.pts}</b>${t.k ? ` <small>(🎟 쿠폰 +${t.k} 포함)</small>` : ""}</div>`;
     const nextBtn = v.lvl >= MAXLV ? (nextPool(v.st, v.lvl).length ? `<button type="button" class="pet-btn" data-pet="next">🎉 새 영웅 부르기</button>` : ALLDONE_HTML) : "";
     return lite ? bgHtml(v.st.ln, v.lvl) + face + info + nextBtn : face + `<div class="pet-info">${info}${nextBtn}</div>`;   // 기본 카드: 글자 칸에 판을 깔아 배경 위에서도 잘 읽히게
   }
@@ -892,6 +926,8 @@
           <tr><td>📅 출석</td><td>접속한 날 ${FOOD.attendPt}점</td><td>하루 1번</td></tr>
         </table>
         <p>하루에 최대 <b>${maxDay}점</b>까지 받아요. 상한이 있어서 밤새 켜 두거나 도배해도 무한히 오르지 않아요. 오늘 번 점수는 바로 카드에 보이고, 하루가 끝나면 확정돼요.</p>
+        <p class="pet-man-h">🎟 코인 쿠폰</p>
+        <p>하루 코인 <b>${maxDay}점을 다 채우면</b> 그날 <b>쿠폰 1장</b>이 바로 나와요! 하루에 한 장이에요.<br>${COUPON_TABLE.map(([v, p]) => `+${v} (${p}%)`).join(" · ")} — 큰 쿠폰일수록 드물어요. 쿠폰 코인은 영웅 점수에 그대로 더해져요.</p>
         <p class="pet-man-h">⬆ 레벨과 승급</p>
         <p>쌓인 총점이 다음 레벨의 점수에 닿으면 레벨이 올라요. Lv.${XP_FLAT_FROM}까지는 점점 조금씩 더 필요하고, <b>Lv.${XP_FLAT_FROM + 1}부터는 한 레벨에 ${XP_FLAT}점씩</b> 일정해요. 모습이 바뀌는 때는 아래와 같아요.</p>
         <table class="pet-man-t"><tr><td>레벨</td><td>필요한 총점</td><td>${L ? "내 모습" : "모습"}</td></tr>${lv}</table>

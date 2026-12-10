@@ -685,6 +685,19 @@
     // system (줄바꿈 지원)
     if (data.type === "system") {
       _maybeRenderDateDivider(box, data.time || Date.now());
+      /* 🛟 보는 쪽에서도 맞춥니다 (2026-12-09 콩 신고) — 인사 카드(gk)가 없는 예전 입장·퇴장 줄은 누가 써서 보냈든
+         (오래 켜 둔 탭 · 옛 주소 · 인사 스크립트가 늦게 뜬 화면) 여기서 카드 모양으로 바꿔 그립니다. 저장된 글은 그대로예요. */
+      if (!data.gk && (data.joinOf || data.leaveOf)) {
+        try {
+          const 켜짐 = typeof window.greetOn === "function" ? !!window.greetOn() : true;
+          if (켜짐) {
+            const 닉 = String(data.joinOf || data.leaveOf);
+            data = Object.assign({}, data, data.joinOf
+              ? { gk: "in", msg: `${닉}님 입장!` }
+              : { gk: "out", msg: `${닉} 작가님이 작업실을 나갔어요.` });
+          }
+        } catch (e) {}
+      }
       /* 👋 인사 규칙 카드 (script_greet.js · 시안 A) — 입장 / 건필 / 기다림 / 경고 */
       if (["in", "ok", "wait", "warn", "out", "re", "hi", "att"].includes(data.gk)) {
         const ic = { in: "👋", ok: "🌱", wait: "⏳", warn: "🌸", out: "👋", re: "🌿", hi: "🌱", att: "✅" }[data.gk];
@@ -767,7 +780,7 @@
         return;
       }
       box.insertAdjacentHTML("beforeend", `
-        <div class="declaration-msg pet-msg-card">
+        <div class="declaration-msg pet-msg-card${data.cpn ? " pet-cpn" : ""}">
           <span class="declaration-icon pet-chat-sprite" style="line-height:1;">${heroImg || escapeHtml(data.pet || "🎮")}</span>
           <div class="declaration-body">
             <div class="declaration-nick">${escapeHtml(data.user || "")}</div>

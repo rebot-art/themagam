@@ -3167,7 +3167,8 @@
       _seenMsgKeys.add(key);
       if (!data) return;
       const t = data.type;
-      const isRealChat = !t || t === "declaration" || t === "fortune";
+      /* [2026-12-10 콩] my hero 안내(승급·쿠폰, type:"pet")는 재접속해도 지난 대화에 남깁니다 — 입장·퇴장·뽀모 알림과 달리 '기념할 소식'이라서요. */
+      const isRealChat = !t || t === "declaration" || t === "fortune" || t === "pet";
       /* [변경 2026-08-09] 지난 대화에서 입장·퇴장 알림을 뺍니다.
 
          2026-08-04 에는 넣는 쪽이 맞다고 봤습니다 — 누가 다녀갔는지

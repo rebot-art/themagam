@@ -13709,3 +13709,12 @@ html:not(.hero-open) .mw-tab[data-mw-tab="hero"]{ display: none !important; }
 .dex-rs{ font: inherit; font-size: 10px; margin-top: 4px; padding: 1px 8px; border-radius: 999px; cursor: pointer; border: 1px dashed var(--border); background: transparent; color: var(--muted); }
 .dex-rs:hover{ background: rgba(0,0,0,.05); color: var(--text); }
 .dex-rs.on{ color: var(--text); border-style: solid; font-weight: 700; }
+
+/* 🎟 코인 쿠폰 (2026-12-10) — 타임라인 말풍선·채팅 카드 */
+.tl-chip-coupon .tl-ic{ color: var(--accent); }
+.tl-coin.tl-coupon{ background: #FFD9E8; color: #8a1f4f; }
+.tl-coin.tl-coupon::before{ border-right-color: #FFD9E8; }
+.tl-coin.tl-coupon .tl-ic{ display: inline-block; vertical-align: -2px; margin-right: 3px; color: inherit; }
+:root[data-is-dark="true"] .tl-coin.tl-coupon{ background: #5b1f3b; color: #ffd0e4; }
+:root[data-is-dark="true"] .tl-coin.tl-coupon::before{ border-right-color: #5b1f3b; }
+.declaration-msg.pet-msg-card.pet-cpn{ border-color: rgba(226,98,150,.45); background: rgba(226,98,150,.08); }
