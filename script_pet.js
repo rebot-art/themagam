@@ -64,7 +64,8 @@
   const HP_BY_GAP = [10, 10, 6, 4, 2, 1, 1]; // 며칠 굶었나 → HP (칸 수 10)
   /* 🎟 코인 쿠폰 (2026-12-10 콩) — 하루 코인을 **상한(125)까지 다 채우면** 그날 쿠폰 1장이 바로 나옵니다 (하루 1장).
      +10 / +15 / +20 / +25 — 큰 쿠폰일수록 드물게. 같은 날은 새로고침·다른 기기에서도 **같은 결과**(닉+날짜로 정해짐).
-     쿠폰 코인은 영웅 점수에 그대로 더해집니다. 혼자 방(?solo=1)에서 먼저 — 본방은 window.HERO_COUPON_MAIN = true 로 엽니다. */
+     ★ 쿠폰은 코인을 그냥 주는 게 아니라 **그날 코인 한도를 +N 늘려 주는 이용권**입니다 (콩 확정): 한도가 찬 항목을 넘겨 더 일한 만큼
+       (작업 6분·글자 200자·뽀모 1개 3코인·공유 30분 = 1코인)이 '쿠폰 보너스'로 N 까지 쌓입니다. 쿠폰을 받기 전에 넘긴 분량은 세지 않습니다(받는 순간 도장 cpo). 혼자 방(?solo=1)에서 먼저 — 본방은 window.HERO_COUPON_MAIN = true 로 엽니다. */
   const COUPON_TABLE = [[10, 40], [15, 30], [20, 20], [25, 10]];   // [쿠폰 코인, 확률 %] — 합 100
   const couponOn = () => window.SOLO === true || window.HERO_COUPON_MAIN === true;
   const couponOf = (n, day) => {
@@ -337,7 +338,15 @@
     const s = Math.floor(Math.min(FOOD.shareDayCapMin, Math.max(0, Number(sm) || 0)) / FOOD.shareMinPerPt);
     const base = w + c + p + a + s;
     const k = (couponOn() && base >= COUPON_AT) ? couponOf(n, day) : 0;   // 하루 상한을 다 채웠으면 쿠폰 1장
-    return { w, c, p, a, s, k, pts: base + k };
+    /* 쿠폰 = 한도 +k : 한도를 넘겨 일한 '넘침 코인(o)' 중 쿠폰을 받은 뒤에 쌓인 만큼이 k 까지 보너스로 인정됩니다 */
+    const o = Math.max(0, Math.floor(Math.max(0, wmin) / FOOD.workMinPerPt) - w) + Math.max(0, Math.floor(Math.max(0, Number(wl) || 0) / FOOD.charPerPt) - c)
+      + Math.max(0, Math.max(0, Number(ps) || 0) * FOOD.pomoPt - p) + Math.max(0, Math.floor(Math.max(0, Number(sm) || 0) / FOOD.shareMinPerPt) - s);
+    let bonus = 0;
+    if (k > 0) {
+      const cs = _st, sn = (cs && cs.cpn === day) ? (typeof cs.cpo === "number" ? cs.cpo : -1) : (day === dk() ? o : 0);   // 아직 안 받은 오늘은 보너스 0 (받는 순간 도장)
+      bonus = sn < 0 ? k : Math.min(k, Math.max(0, o - sn));   // sn<0 = 쿠폰을 '바로 지급' 방식으로 이미 받은 날(도장 cpo 없음) → 받은 코인 k 를 그대로 인정 (콩: 이미 올라간 코인 유지)
+    }
+    return { w, c, p, a, s, k, o, bonus, pts: base + bonus };
   }
 
   /* ---------- 상태 ---------- */
@@ -389,7 +398,7 @@
       _today = st.gone ? null : await foodOf(today, n);
       if (!st.gone && _today.pts > 0 && st.fed !== today) { st.fed = today; changed = true; }
       /* 🎟 오늘 쿠폰이 나왔는데 아직 안 알렸으면 — 한 번만 (여러 기기가 동시에 봐도 한 곳만 알림) */
-      if (!st.gone && _today.k > 0 && st.cpn !== today) { _st = st; await claimCoupon(n, today, _today.k); st.cpn = today; changed = true; }
+      if (!st.gone && _today.k > 0 && st.cpn !== today) { _st = st; st.cpo = _today.o; await claimCoupon(n, today, _today.k, _today.o); st.cpn = today; changed = true; }
       /* 승급 알림 */
       _st = st;
       const v = view();
@@ -426,7 +435,7 @@
     try {
       const before = _today ? _today.pts : 0, lv0 = view().lvl;
       _today = await foodOf(dk(), n);
-      if (_today.k > 0 && _st.cpn !== dk()) { const d0 = dk(); _st.cpn = d0; claimCoupon(n, d0, _today.k); }
+      if (_today.k > 0 && _st.cpn !== dk()) { const d0 = dk(); _st.cpn = d0; _st.cpo = _today.o; claimCoupon(n, d0, _today.k, _today.o); }
       if (_today.pts !== before) {
         if (view().lvl !== lv0) { _tickBusy = false; await sync(); return; }   // 레벨이 바뀌면 승급 알림까지 정식으로
         paint();
@@ -437,12 +446,13 @@
   window.addEventListener("focus", () => { setTimeout(liveTick, 300); });
 
   /* 🎟 쿠폰 받기 — 한 곳만 성공하도록 서버에 '오늘 받음' 도장을 먼저 찍고(트랜잭션), 성공한 곳만 채팅·타임라인에 알립니다 */
-  async function claimCoupon(n, day, v) {
+  async function claimCoupon(n, day, v, o) {
     try {
       const r = await db.ref(`users/${n}/pet/cpn`).transaction(cur => cur === day ? undefined : day);
       if (!r || !r.committed) return false;
+      try { await db.ref(`users/${n}/pet/cpo`).set(Math.max(0, o || 0)); } catch (e) {}   // 받는 순간까지 넘긴 분량 — 이후 넘친 만큼만 보너스
       const lvl = view().lvl, ln = (_st && _st.ln) || "hero", s = stageOf(lvl, ln), L = lineOf(ln);
-      window.db.ref("messages").push({ type: "pet", user: n, pet: L.icon, ln, stg: s.i, lvl, cpn: v, msg: `${n}님이 하루 코인 ${COUPON_AT}을 모아 🎟 코인 쿠폰 +${v}을 받았어요!`, time: Date.now() });
+      window.db.ref("messages").push({ type: "pet", user: n, pet: L.icon, ln, stg: s.i, lvl, cpn: v, msg: `${n}님이 하루 코인 ${COUPON_AT}을 모아 🎟 코인 쿠폰 +${v}을 받았어요! 오늘 코인 한도가 ${v} 늘었어요.`, time: Date.now() });
       try { window.Activity?.add("coupon", `코인 쿠폰 +${v}`, { key: `cpn-${day}` }); } catch (e) {}
       return true;
     } catch (e) { console.warn("[hero] coupon", e); return false; }
@@ -522,7 +532,7 @@
     st.dex = Object.assign({}, st.dex);
     st.dex[k] = Object.assign({}, st.dex[k], { b: Math.max((st.dex[k] || {}).b || 0, v.lvl), ln: st.ln, x: v.xp });
   };
-  const cpnOf = (st) => (st && st.cpn) ? { cpn: st.cpn } : {};   // 오늘 쿠폰 받은 도장은 영웅을 바꿔도 이어간다 (undefined 는 서버가 거부하므로 있을 때만)
+  const cpnOf = (st) => (st && st.cpn) ? (typeof st.cpo === "number" ? { cpn: st.cpn, cpo: st.cpo } : { cpn: st.cpn }) : {};   // 오늘 쿠폰 받은 도장은 영웅을 바꿔도 이어간다 (undefined 는 서버가 거부하므로 있을 때만)
   const savedXp = (c) => (c && c.x != null) ? c.x : needFor((c && c.b) || 1);   // 옛 기록(x 없음)은 '최고 레벨에 닿은 점수'로
   /* 도감에서 고른 영웅으로 바꾸기 / 영웅 하나만 리셋 — 둘 다 한 번 더 눌러야 실행(5초) */
   let _arm = { k: "", t: 0 };
@@ -785,7 +795,7 @@
       <div class="pet-row"><span>HP</span><div class="pet-bar hp" title="HP ${hp} / 10"><i style="width:${hp * 10}%"></i></div></div>
       <div class="pet-row"><span>EXP</span><div class="pet-bar" title="다음 레벨까지 ${v.xp - v.curAt} / ${span}"><i style="width:${pct}%"></i></div></div>
       ${(v.lvl >= MAXLV && v.mood === "ok") ? "" : `<div class="pet-msg">${say}${v.mood !== "ok" && left > 0 ? `<small>${left}일 안에 글 쓰면 괜찮아요</small>` : ""}</div>`}
-      <div class="pet-food" title="작업 ${t.w} · 글자 ${t.c} · 뽀모 ${t.p} · 출석 ${t.a} · 공유 ${t.s || 0}${t.k ? " · 쿠폰 " + t.k : ""}">오늘 코인 🪙 <b>+${t.pts}</b>${t.k ? ` <small>(🎟 쿠폰 +${t.k} 포함)</small>` : ""}</div>`;
+      <div class="pet-food" title="작업 ${t.w} · 글자 ${t.c} · 뽀모 ${t.p} · 출석 ${t.a} · 공유 ${t.s || 0}${t.k ? " · 쿠폰 보너스 " + (t.bonus || 0) + "/" + t.k : ""}">오늘 코인 🪙 <b>+${t.pts}</b>${t.k ? ` <small>(🎟 한도 +${t.k} · 보너스 ${t.bonus || 0}/${t.k}${(t.bonus || 0) >= t.k ? " ✓" : ""})</small>` : ""}</div>`;
     const nextBtn = v.lvl >= MAXLV ? (nextPool(v.st, v.lvl).length ? `<button type="button" class="pet-btn" data-pet="next">🎉 새 영웅 부르기</button>` : ALLDONE_HTML) : "";
     return lite ? bgHtml(v.st.ln, v.lvl) + face + info + nextBtn : face + `<div class="pet-info">${info}${nextBtn}</div>`;   // 기본 카드: 글자 칸에 판을 깔아 배경 위에서도 잘 읽히게
   }
@@ -927,7 +937,7 @@
         </table>
         <p>하루에 최대 <b>${maxDay}점</b>까지 받아요. 상한이 있어서 밤새 켜 두거나 도배해도 무한히 오르지 않아요. 오늘 번 점수는 바로 카드에 보이고, 하루가 끝나면 확정돼요.</p>
         <p class="pet-man-h">🎟 코인 쿠폰</p>
-        <p>하루 코인 <b>${maxDay}점을 다 채우면</b> 그날 <b>쿠폰 1장</b>이 바로 나와요! 하루에 한 장이에요.<br>${COUPON_TABLE.map(([v, p]) => `+${v} (${p}%)`).join(" · ")} — 큰 쿠폰일수록 드물어요. 쿠폰 코인은 영웅 점수에 그대로 더해져요.</p>
+        <p>하루 코인 <b>${maxDay}점을 다 채우면</b> 그날 <b>쿠폰 1장</b>이 나와요! 하루에 한 장이에요.<br>${COUPON_TABLE.map(([v, p]) => `+${v} (${p}%)`).join(" · ")} — 큰 쿠폰일수록 드물어요.<br>쿠폰은 코인을 바로 주는 게 아니라 <b>그날 코인 한도를 늘려 줘요.</b> 한도가 찬 뒤에도 계속 작업하면 그만큼 <b>보너스 코인</b>이 쌓이고, 쿠폰 숫자까지 모을 수 있어요. (작업 6분 · 글자 200자 · 뽀모 1개 3코인 · 공유 30분 = 1코인)</p>
         <p class="pet-man-h">⬆ 레벨과 승급</p>
         <p>쌓인 총점이 다음 레벨의 점수에 닿으면 레벨이 올라요. Lv.${XP_FLAT_FROM}까지는 점점 조금씩 더 필요하고, <b>Lv.${XP_FLAT_FROM + 1}부터는 한 레벨에 ${XP_FLAT}점씩</b> 일정해요. 모습이 바뀌는 때는 아래와 같아요.</p>
         <table class="pet-man-t"><tr><td>레벨</td><td>필요한 총점</td><td>${L ? "내 모습" : "모습"}</td></tr>${lv}</table>

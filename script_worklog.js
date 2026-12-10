@@ -1341,7 +1341,7 @@
   /* 🏁 항목별 하루 한도(작업 50·글자수 30·뽀모 36·화면 공유 4)를 채운 순간 한 번 — 이후엔 코인 말풍선이 안 뜸 (2026-12-10 콩) */
   const maxBubble = (label) => `<span class="tl-coin tl-max">★ ${label} 코인 최대치 달성!</span>`;
   /* 🎟 코인 쿠폰 (2026-12-10) — script_pet.js 가 하루 코인을 다 채운 순간 Activity.add("coupon", "코인 쿠폰 +15") 로 적습니다 */
-  const couponBubble = (n) => `<span class="tl-coin tl-coupon"><span class="tl-ic">${ICON.coupon}</span>쿠폰 +${n}코인 획득!</span>`;
+  const couponBubble = (n) => `<span class="tl-coin tl-coupon"><span class="tl-ic">${ICON.coupon}</span>오늘 코인 한도 +${n}!</span>`;
   const workCoins = (segs, upTo, day) => Math.min(COIN_WORK_CAP, Math.floor(workIn(segs, upTo, day) / 60000 / COIN_WORK_MIN));
   function board(day) {
     const T = window.TimeLog, now = Date.now(), ds = dayStart(day), isToday = day === dayOf(now);
