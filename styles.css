@@ -13558,6 +13558,8 @@ html.lefttabs-on #dock-pill-notice{ display: none !important; }
 .lite-card.pet-card .pet-msg{ font-size: 11px; }
 .lite-card.pet-card .pet-btn{ justify-self: start; }
 .lite-card.pet-card .pet-food, .lite-card.pet-card .pet-msg small{ display: none; }
+.pet-food.pet-cpn-line{ margin-top: 2px; white-space: nowrap; color: #B0457A; }
+:root[data-is-dark="true"] .pet-food.pet-cpn-line{ color: #F0A8C8; }
 .lite-card.pet-card.pet-ok .pet-msg{ display: none; }
 @keyframes pet-bob{ 0%,100%{ transform: translateY(0); } 50%{ transform: translateY(-4px); } }
 @keyframes pet-shake{ 0%,100%{ transform: translateX(0); } 25%{ transform: translateX(-3px); } 75%{ transform: translateX(3px); } }
