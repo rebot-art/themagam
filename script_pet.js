@@ -73,6 +73,20 @@
      혼자 방(?solo=1)에서 먼저 — 본방은 window.HERO_HEART_MAIN = true 로 엽니다. */
   const heartCoinOn = () => window.SOLO === true || window.HERO_HEART_MAIN === true;
   window.heroHeartCoinOn = heartCoinOn;
+  /* 🍀 행운 코인 (2026-12-11 콩) — 하트를 쏠 때 그날 **처음 3번**(하트 3개째까지)은 티켓이 한 장씩 나옵니다. 가려진 9칸 중 하나를 골라 긁으면 코인이 나와요(꽝 30%).
+     결과는 '닉+날짜+티켓번호'로 **미리 정해져** 있어서 새로고침·다른 기기에서 다시 뽑아도 같아요(칸을 고르는 건 손맛). 하트 코인처럼 하루 한도(125)·쿠폰 문턱 밖에서 그냥 더해집니다.
+     하트 코인이 켜져 있어야 하고(티켓이 하트에서 나오니까), 혼자 방(?solo=1)에서 먼저 — 본방은 window.HERO_LUCK_MAIN = true 로 엽니다. */
+  const LUCK_TABLE = [[15, 5], [10, 3], [7, 5], [5, 8], [3, 14], [2, 17], [1, 18], [0, 30]];   // [코인, 확률 %] — 합 100 (평균 약 2.7코인)
+  const LUCK_MAX = 3;   // 하루 티켓 수
+  const luckOn = () => (window.SOLO === true || window.HERO_LUCK_MAIN === true) && heartCoinOn();
+  window.heroLuckOn = luckOn;
+  const luckOf = (n, day, i) => {
+    let h = 2166136261; const s = `${n}|${day}|luck|${i}`;
+    for (let k = 0; k < s.length; k++) { h ^= s.charCodeAt(k); h = Math.imul(h, 16777619) >>> 0; }
+    let r = h % 100;
+    for (const [v, p] of LUCK_TABLE) { if (r < p) return v; r -= p; }
+    return 0;
+  };
   const couponOf = (n, day) => {
     let h = 2166136261; const s = `${n}|${day}|cpn`;
     for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
@@ -326,10 +340,11 @@
   /* ---------- 하루 점수 읽기 ---------- */
   async function foodOf(day, n) {
     const rd = async (p) => { try { return (await db.ref(p).once("value")).val(); } catch (e) { return null; } };
-    const [wt, wl, ps, at, sm, ht] = await Promise.all([
+    const [wt, wl, ps, at, sm, ht, lg] = await Promise.all([
       rd(`worktime/${day}/${n}`), rd(`wordlog/${day}/${n}/total`),
       rd(`users/${n}/pomoSessions/${day}/count`), rd(`attendance/${day}/${n}`), rd(`users/${n}/shareMin/${day}`),
-      heartCoinOn() ? rd(`users/${n}/heartTo/${day}`) : Promise.resolve(null)
+      heartCoinOn() ? rd(`users/${n}/heartTo/${day}`) : Promise.resolve(null),
+      luckOn() ? rd(`users/${n}/luck/${day}`) : Promise.resolve(null)
     ]);
     /* ★ worktime 은 구간이 '닫힐 때'만 서버에 올라갑니다(상태를 바꾸거나 나갈 때). 지금 진행 중인 구간은
          아직 없어서, 오늘·내 것은 작업 시간 모듈(myTodayWorkMs, 1분마다 갱신)의 값과 비교해 큰 쪽을 씁니다. */
@@ -353,7 +368,11 @@
       bonus = Math.min(k, Math.max(0, o - sn));
     }
     const h = (ht && typeof ht === "object") ? Object.keys(ht).length : 0;   // 💘 오늘 하트를 쏜 사람 수 = 하트 코인 (한도 밖)
-    return { w, c, p, a, s, k, o, bonus, h, b: base, pts: base + bonus + h };
+    /* 🍀 행운 코인 — 티켓은 하트 수(최대 3장). 쓴 티켓만, 그 번호의 '미리 정해진' 결과를 더합니다 (서버에 적힌 숫자는 안 믿어요) */
+    const lt = luckOn() ? Math.min(LUCK_MAX, h) : 0;
+    let lk = 0, lu = 0;
+    if (lg && typeof lg === "object") Object.keys(lg).forEach(i => { const x = +i; if (x >= 0 && x < lt && lg[i]) { lk += luckOf(n, day, x); lu++; } });
+    return { w, c, p, a, s, k, o, bonus, h, lt, lu, lk, b: base, pts: base + bonus + h + lk };
   }
 
   /* ---------- 상태 ---------- */
@@ -466,6 +485,84 @@
       return true;
     } catch (e) { console.warn("[hero] coupon", e); return false; }
   }
+
+
+  /* =====================================================================
+     🍀 행운 코인 팝업 (2026-12-11 콩) — 하트를 쏘면 티켓이 있을 때 뜹니다. 9칸 중 하나를 고르면 긁히면서 결과가 나와요.
+       users/{닉}/luck/{날짜}/{티켓번호0~2} = { c: 고른 칸, p: 나온 코인 } — 트랜잭션으로 한 번만 (다른 기기·새로고침에서도 한 장은 한 번)
+       · 코인은 위 foodOf 가 '번호별 미리 정해진 값'으로 더합니다. 나온 칸 말고 나머지 8칸은 구경용 랜덤 숫자예요.
+       · 타임라인(꽝 제외)·채팅(최고 15코인만 작은 한 줄)에 알립니다.
+     ===================================================================== */
+  const LUCK_CELLS = 9;
+  const luckRest = () => { const t = _today || {}; return Math.max(0, (t.lt || 0) - (t.lu || 0)); };
+  async function luckOpen(auto) {
+    if (!luckOn() || !isOpen() || !_st || _st.gone) return;
+    const n = nick(); if (!n || !window.db) return;
+    if (document.querySelector(".luck-veil")) return;
+    const day = dk();
+    let ht = null, lg = null;
+    try { [ht, lg] = await Promise.all([db.ref(`users/${n}/heartTo/${day}`).once("value").then(s => s.val()), db.ref(`users/${n}/luck/${day}`).once("value").then(s => s.val())]); } catch (e) { return; }
+    const tickets = Math.min(LUCK_MAX, (ht && typeof ht === "object") ? Object.keys(ht).length : 0);
+    const usedMap = (lg && typeof lg === "object") ? lg : {};
+    let idx = -1; for (let i = 0; i < tickets; i++) { if (!usedMap[i]) { idx = i; break; } }
+    if (idx < 0) { if (!auto) { try { window.heartToast?.(tickets ? "오늘 행운 코인 티켓을 다 썼어요 🍀" : "하트를 쏘면 행운 코인 티켓이 생겨요 🍀"); } catch (e) {} } return; }
+    const left = tickets - Object.keys(usedMap).filter(i => +i < tickets).length;   // 이 티켓 포함
+    const veil = document.createElement("div");
+    veil.className = "hello-veil luck-veil";
+    const cells = Array.from({ length: LUCK_CELLS }, (_, c) => `<button type="button" class="luck-cell" data-c="${c}" aria-label="${c + 1}번 칸"><span class="luck-q">?</span></button>`).join("");
+    veil.innerHTML = `<div class="hello-card luck-card" role="dialog" aria-modal="true" aria-label="행운 코인">
+        <p class="npop-h">🍀 행운 코인</p>
+        <p class="pet-man-sub luck-sub">가려진 칸 중 <b>하나</b>를 골라 긁어 보세요!<br>티켓 ${left}장 남음 · 하루 최대 ${LUCK_MAX}장</p>
+        <div class="luck-grid">${cells}</div>
+        <div class="luck-res" aria-live="polite"></div>
+        <div class="npop-btns luck-btns"><button type="button" class="hello-ok luck-close">나중에</button></div>
+      </div>`;
+    document.body.appendChild(veil);
+    requestAnimationFrame(() => veil.classList.add("on"));
+    let done = false, busy = false;
+    const close = () => { document.removeEventListener("keydown", onKey, true); veil.remove(); };
+    const onKey = (e) => { if (e.key === "Escape") { e.stopPropagation(); close(); } };
+    document.addEventListener("keydown", onKey, true);
+    veil.addEventListener("click", async (e) => {
+      if (e.target === veil && !busy) { close(); return; }
+      if (e.target.closest(".luck-close")) { close(); return; }
+      if (e.target.closest(".luck-next")) { close(); setTimeout(() => luckOpen(false), 150); return; }
+      const cell = e.target.closest(".luck-cell");
+      if (!cell || done || busy) return;
+      busy = true;
+      const c = +cell.dataset.c, p = luckOf(n, day, idx);
+      let ok = false;
+      try { const r = await db.ref(`users/${n}/luck/${day}/${idx}`).transaction(cur => cur ? undefined : { c, p }); ok = !!(r && r.committed); } catch (er) { ok = false; }
+      if (!ok) { veil.querySelector(".luck-res").textContent = "이 티켓은 이미 썼어요 (다른 창에서 긁었을 수 있어요)."; busy = false; done = true; veil.querySelector(".luck-close").textContent = "닫기"; return; }
+      done = true;
+      /* 긁기 — 고른 칸 먼저, 나머지는 살짝 뒤에 (구경용 랜덤 숫자) */
+      const cellsEls = Array.from(veil.querySelectorAll(".luck-cell"));
+      cellsEls.forEach(b => { b.disabled = true; });
+      const show = (b, v, mine) => { b.classList.add("open", mine ? "mine" : "other", v > 0 ? "win" : "lose"); b.innerHTML = v > 0 ? `<b>${v}</b><small>코인</small>` : `<span class="luck-x">꽝</span>`; };
+      show(cell, p, true);
+      const pool = LUCK_TABLE.map(x => x[0]);
+      setTimeout(() => { cellsEls.forEach(b => { if (b !== cell) show(b, pool[Math.floor(Math.random() * pool.length)], false); }); }, 650);
+      const res = veil.querySelector(".luck-res");
+      res.className = "luck-res " + (p > 0 ? "win" : "lose");
+      res.textContent = p >= 15 ? "🎉 대박! 행운 코인 +15!" : p > 0 ? `🍀 행운 코인 +${p}!` : "아쉬워요… 꽝! 다음엔 꼭 🍀";
+      const rest = left - 1;
+      const btns = veil.querySelector(".luck-btns");
+      btns.innerHTML = rest > 0 ? `<button type="button" class="hello-ok luck-next">다음 티켓 (${rest}장 남음)</button><button type="button" class="luck-close luck-sub-btn">닫기</button>` : `<button type="button" class="hello-ok luck-close">닫기</button>`;
+      veil.querySelector(".luck-sub").innerHTML = rest > 0 ? `티켓 ${rest}장 남음 · 하루 최대 ${LUCK_MAX}장` : `오늘 티켓을 다 썼어요 · 내일 또 만나요!`;
+      /* 알림 — 타임라인은 꽝 빼고, 채팅은 최고 당첨(15)만 작은 한 줄로 조용히 */
+      if (p > 0) { try { window.Activity?.add("luck", `행운 코인 +${p}`, { key: `luck-${day}-${idx}` }); } catch (er) {} }
+      if (p >= LUCK_TABLE[0][0]) {
+        try {
+          const lvl = view().lvl, ln = (_st && _st.ln) || "hero", s = stageOf(lvl, ln), L = lineOf(ln);
+          window.db.ref("messages").push({ type: "pet", user: n, pet: L.icon, ln, stg: s.i, lvl, small: 1, msg: `${n}님이 🍀 행운 코인 최고 당첨 +${p}코인!`, time: Date.now() });
+        } catch (er) {}
+      }
+      try { _today = await foodOf(day, n); paint(); } catch (er) {}
+      busy = false;
+    });
+  }
+  window.heroLuckOpen = () => luckOpen(false);
+  window.heroLuckAfterHeart = () => { setTimeout(() => { luckOpen(true); }, 700); };
 
   function announce(n, lvl, ln, big) {
     try {
@@ -632,6 +729,7 @@
         <div class="pet-row"><span>EXP</span><div class="pet-bar" title="다음 레벨까지 ${v.xp - v.curAt} / ${span}"><i style="width:${pct}%"></i></div></div>
         ${v.lvl >= MAXLV ? (nextPool(st, v.lvl).length ? `<button type="button" class="pet-btn" data-pet="next">🎉 새 영웅 부르기</button>` : ALLDONE_HTML) : ""}</div>`;
     }
+    const luckBtn = (luckOn() && luckRest() > 0) ? `<div class="dex-job"><button type="button" class="dex-job-btn on" data-pet="luck">🍀 행운 코인 ${luckRest()}장 긁기</button></div>` : "";
     const job = (v && v.lvl < MAXLV) ? `<div class="dex-job"><button type="button" class="dex-job-btn${jobArmedNow() ? " on" : ""}" data-pet="job">${jobArmedNow() ? "정말요? Lv.1부터 새로 시작해요! 한 번 더 누르세요" : "🔄 전직하기"}</button><small>${esc(_jobMsg) || "랜덤 새 직업으로 Lv.1부터 다시 시작해요 · 지금 영웅의 최고 레벨은 도감에 남아요"}</small></div>` : "";
     /* ② 도감 */
     const tiles = PICKS.map(k => {
@@ -647,7 +745,7 @@
     }).join("");
     return `<div class="dex-box"><h4 class="dex-h">🎮 my hero 도감 <small>${metN}/${PICKS.length} 만남 · ${doneN} 완성</small></h4>${cur}<div class="dex-grid">${tiles}</div>
       <p class="dex-note">도감의 영웅을 누르면 그 영웅으로 바꿔요 (지금 영웅은 진행 그대로 저장돼요). <b>↺ 리셋</b>은 그 영웅 하나만 Lv.1로 되돌려요. 완성한 영웅은 훈장이라 리셋할 수 없어요.</p>
-      <p class="dex-note">Lv.${MAXLV}을 찍으면 도감에 완성으로 남고, 새 영웅은 아직 완성 못 한 라인에서 랜덤으로 와요. 모두 완성하면 새 라인이 생길 때까지 기다려요.</p>${job}</div>`;
+      <p class="dex-note">Lv.${MAXLV}을 찍으면 도감에 완성으로 남고, 새 영웅은 아직 완성 못 한 라인에서 랜덤으로 와요. 모두 완성하면 새 라인이 생길 때까지 기다려요.</p>${luckBtn}${job}</div>`;
   }
   window.petDexHtml = dexHtml;
 
@@ -804,7 +902,7 @@
       <div class="pet-row"><span>HP</span><div class="pet-bar hp" title="HP ${hp} / 10"><i style="width:${hp * 10}%"></i></div></div>
       <div class="pet-row"><span>EXP</span><div class="pet-bar" title="다음 레벨까지 ${v.xp - v.curAt} / ${span}"><i style="width:${pct}%"></i></div></div>
       ${(v.lvl >= MAXLV && v.mood === "ok") ? "" : `<div class="pet-msg">${say}${v.mood !== "ok" && left > 0 ? `<small>${left}일 안에 글 쓰면 괜찮아요</small>` : ""}</div>`}
-      <div class="pet-food" title="작업 ${t.w} · 글자 ${t.c} · 뽀모 ${t.p} · 출석 ${t.a} · 공유 ${t.s || 0}${t.h ? " · 하트 " + t.h : ""}${t.k ? " · 쿠폰 한도 +" + t.k + " · 보너스 " + (t.bonus || 0) + "/" + t.k : ""}">오늘 코인 🪙 <b>+${t.pts}</b>${t.k ? ` <small class="pet-cpn-mini">🎟 ${t.bonus || 0}/${t.k}${(t.bonus || 0) >= t.k ? " ✓" : ""}</small>` : ""}</div>`;
+      <div class="pet-food" title="작업 ${t.w} · 글자 ${t.c} · 뽀모 ${t.p} · 출석 ${t.a} · 공유 ${t.s || 0}${t.h ? " · 하트 " + t.h : ""}${t.lk ? " · 행운 " + t.lk : ""}${t.k ? " · 쿠폰 한도 +" + t.k + " · 보너스 " + (t.bonus || 0) + "/" + t.k : ""}">오늘 코인 🪙 <b>+${t.pts}</b>${t.k ? ` <small class="pet-cpn-mini">🎟 ${t.bonus || 0}/${t.k}${(t.bonus || 0) >= t.k ? " ✓" : ""}</small>` : ""}</div>`;
     const nextBtn = v.lvl >= MAXLV ? (nextPool(v.st, v.lvl).length ? `<button type="button" class="pet-btn" data-pet="next">🎉 새 영웅 부르기</button>` : ALLDONE_HTML) : "";
     return lite ? bgHtml(v.st.ln, v.lvl) + face + info + nextBtn : face + `<div class="pet-info">${info}${nextBtn}</div>`;   // 기본 카드: 글자 칸에 판을 깔아 배경 위에서도 잘 읽히게
   }
@@ -949,6 +1047,8 @@
         <p>하루 코인 <b>${maxDay}점을 다 채우면</b> 그날 <b>쿠폰 1장</b>이 나와요! 하루에 한 장이에요.<br>${COUPON_TABLE.map(([v, p]) => `+${v} (${p}%)`).join(" · ")} — 큰 쿠폰일수록 드물어요.<br>쿠폰은 코인을 바로 주는 게 아니라 <b>그날 코인 한도를 늘려 줘요.</b> 한도가 찬 뒤에도 계속 작업하면 그만큼 <b>보너스 코인</b>이 쌓이고, 쿠폰 숫자까지 모을 수 있어요. (작업 6분 · 글자 200자 · 뽀모 1개 3코인 · 공유 30분 = 1코인)</p>
         <p class="pet-man-h">💘 하트 코인</p>
         <p>프로필 카드에 💘 하트를 쏠 때마다 <b>코인 +1</b>이 따로 쌓여요. 하루 코인 한도(${maxDay}점)와는 <b>완전히 별개</b>라 한도에 안 들어가요. 한 사람에게는 하루에 한 번만 쏠 수 있어서 같은 사람에게 두 번 받지는 않아요.</p>
+        <p class="pet-man-h">🍀 행운 코인</p>
+        <p>하트를 쏠 때 <b>그날 처음 ${LUCK_MAX}번</b>은 행운 코인 티켓이 한 장씩 나와요. 가려진 9칸 중 하나를 골라 긁으면 코인이 나와요!<br>${LUCK_TABLE.map(([v, p]) => `${v ? "+" + v : "꽝"} (${p}%)`).join(" · ")}<br>하트 코인처럼 하루 한도(${maxDay}점)와는 <b>별개</b>로 더해져요. 티켓은 [나중에]로 닫아도 my hero 탭에서 다시 긁을 수 있어요.</p>
         <p class="pet-man-h">⬆ 레벨과 승급</p>
         <p>쌓인 총점이 다음 레벨의 점수에 닿으면 레벨이 올라요. Lv.${XP_FLAT_FROM}까지는 점점 조금씩 더 필요하고, <b>Lv.${XP_FLAT_FROM + 1}부터는 한 레벨에 ${XP_FLAT}점씩</b> 일정해요. 모습이 바뀌는 때는 아래와 같아요.</p>
         <table class="pet-man-t"><tr><td>레벨</td><td>필요한 총점</td><td>${L ? "내 모습" : "모습"}</td></tr>${lv}</table>
@@ -983,6 +1083,7 @@
       if (t.closest("[data-pet='egg']")) { giveEgg(); return; }
       if (t.closest("[data-pet='next']")) { nextHero(); return; }
       if (t.closest("[data-pet='job']")) { changeJob(); return; }
+      if (t.closest("[data-pet='luck']")) { luckOpen(false); return; }
     }, true);
     document.addEventListener("click", (e) => {
       if (e.target.closest("#dock-pill-pet")) { window.togglePetCard(); return; }

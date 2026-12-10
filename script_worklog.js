@@ -1167,6 +1167,7 @@
     info: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/></svg>',
   };
   ICON.memo = ICON.wl;
+  ICON.luck = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8.5" r="3.3"/><circle cx="15" cy="8.5" r="3.3"/><circle cx="9" cy="14.2" r="3.3"/><circle cx="15" cy="14.2" r="3.3"/><path d="M12 14.5 L10 21"/></svg>';
   ICON.coupon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-2a2 2 0 0 0 0-4z"/><path d="M14 6v2.5M14 11v2M14 15.5V18"/></svg>';
   ICON.out = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>';
   ICON.tomato = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13.5" r="7.5"/><path d="M12 6c-.5-1.5-1.5-2.5-3-3"/><path d="M12 6c.5-1.5 1.5-2.5 3-3"/></svg>';
@@ -1342,6 +1343,8 @@
   /* 🏁 항목별 하루 한도(작업 50·글자수 30·뽀모 36·화면 공유 4)를 채운 순간 한 번 — 이후엔 코인 말풍선이 안 뜸 (2026-12-10 콩) */
   const maxBubble = (label) => `<span class="tl-coin tl-max">★ ${label} 코인 최대치 달성!</span>`;
   /* 🎟 코인 쿠폰 (2026-12-10) — script_pet.js 가 하루 코인을 다 채운 순간 Activity.add("coupon", "코인 쿠폰 +15") 로 적습니다 */
+  /* 🍀 행운 코인 (2026-12-11) — script_pet.js 가 긁은 뒤 Activity.add("luck", "행운 코인 +7") 로 적습니다 (꽝은 안 적어요) */
+  const luckBubble = (n) => `<span class="tl-coin tl-luck"><span class="tl-ic">${ICON.luck}</span>행운 코인 +${n}!</span>`;
   const couponBubble = (n) => `<span class="tl-coin tl-coupon"><span class="tl-ic">${ICON.coupon}</span>오늘 코인 한도 +${n}!</span>`;
   const workCoins = (segs, upTo, day) => Math.min(COIN_WORK_CAP, Math.floor(workIn(segs, upTo, day) / 60000 / COIN_WORK_MIN));
   function board(day) {
@@ -1422,6 +1425,7 @@
       const chipItems = evH.map(r => {
         const chip = `<span class="tl-chip tl-chip-${esc(r.k)}"><em>${hm(r.t)}</em><span class="tl-ic">${ICON[r.k] || ICON.info}</span>${esc(r.x)}</span>`;
         if (r.k === "coupon") { const m = /\+(\d+)/.exec(r.x || ""); return { t: r.t, h: `<div class="tl-line">${chip}${m ? couponBubble(+m[1]) : ""}</div>` }; }
+        if (r.k === "luck") { const m = /\+(\d+)/.exec(r.x || ""); return { t: r.t, h: `<div class="tl-line">${chip}${m ? luckBubble(+m[1]) : ""}</div>` }; }
         const cn = coinOn ? (coinOfRow(r) || (r.k === "share" && shareCoin[r.t]) || (r.k === "wl" && charCoin[r.t]) || 0) : 0;
         const mxL = !cn ? "" : r.k === "tomato" ? (/오늘\s*(\d+)개/.exec(r.x || "") || [])[1] == COIN_POMO_CAP ? "뽀모" : "" : (r.k === "share" && shareMax[r.t]) ? "화면 공유" : (r.k === "wl" && charMax[r.t]) ? "글자수" : "";
         return { t: r.t, h: cn ? `<div class="tl-line">${chip}${coinBubble(cn)}${mxL ? maxBubble(mxL) : ""}</div>` : chip };

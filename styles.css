@@ -13727,3 +13727,36 @@ html:not(.hero-open) .mw-tab[data-mw-tab="hero"]{ display: none !important; }
 .tl-coin.tl-max::before{ border-right-color: #D9F0D4; }
 :root[data-is-dark="true"] .tl-coin.tl-max{ background: #24462a; color: #cdeccb; }
 :root[data-is-dark="true"] .tl-coin.tl-max::before{ border-right-color: #24462a; }
+
+/* 🍀 행운 코인 (2026-12-11 콩) — 하트 쏠 때 뜨는 9칸 긁기 팝업 + 타임라인 말풍선 */
+.tl-coin.tl-luck{ background: #D9F2D0; color: #25692a; }
+.tl-coin.tl-luck::before{ border-right-color: #D9F2D0; }
+.tl-coin.tl-luck .tl-ic{ display: inline-block; vertical-align: -2px; margin-right: 3px; color: inherit; }
+:root[data-is-dark="true"] .tl-coin.tl-luck{ background: #1f4a28; color: #c9f2c0; }
+:root[data-is-dark="true"] .tl-coin.tl-luck::before{ border-right-color: #1f4a28; }
+.luck-card{ max-width: 340px; width: calc(100vw - 32px); text-align: center; }
+.luck-grid{ display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 10px auto 6px; width: 252px; max-width: 100%; }
+.luck-cell{
+  position: relative; aspect-ratio: 1; border-radius: 12px; cursor: pointer; font: inherit; padding: 0;
+  border: 1px solid #b9bdc4; color: #7b8088;
+  background: linear-gradient(135deg, #e9ecef 0%, #c9ced4 45%, #f3f5f7 55%, #bfc4cb 100%);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.8), 0 2px 5px rgba(0,0,0,.12);
+  transition: transform .12s, background .3s;
+}
+.luck-cell:not(:disabled):hover{ transform: translateY(-2px) scale(1.04); }
+.luck-cell:disabled{ cursor: default; }
+.luck-q{ font-size: 26px; font-weight: 800; letter-spacing: 0; opacity: .75; }
+.luck-cell.open{ background: #fffdf2; border-color: #e6d9a8; color: #6a5a1c; animation: luckPop .35s ease-out; }
+.luck-cell.open b{ display: block; font-size: 24px; line-height: 1; }
+.luck-cell.open small{ display: block; font-size: 10px; margin-top: 2px; }
+.luck-cell.open.other{ opacity: .55; filter: saturate(.6); }
+.luck-cell.open.win.mine{ background: #fff3c2; border-color: #E0B341; color: #8a5a00; box-shadow: 0 0 0 3px rgba(224,179,65,.45), 0 0 16px rgba(224,179,65,.6); }
+.luck-cell.open.lose.mine{ background: #f1f1f1; color: #8a8a8a; }
+.luck-x{ font-size: 18px; font-weight: 700; }
+.luck-res{ min-height: 24px; margin: 6px 0 2px; font-size: 14px; font-weight: 700; color: var(--text); }
+.luck-res.win{ color: #25692a; }
+:root[data-is-dark="true"] .luck-res.win{ color: #c9f2c0; }
+.luck-res.lose{ color: var(--muted); }
+.luck-btns{ justify-content: center; }
+.luck-sub-btn{ white-space: nowrap; flex: none; font: inherit; font-size: 12px; padding: 6px 12px; border-radius: 999px; cursor: pointer; border: 1px solid var(--border); background: transparent; color: var(--muted); }
+@keyframes luckPop{ 0%{ transform: scale(.7) rotate(-6deg); } 70%{ transform: scale(1.12); } 100%{ transform: scale(1); } }
