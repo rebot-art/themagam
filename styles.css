@@ -13108,10 +13108,17 @@ html[data-lite] .user-card.share-card,
   width: 0; height: 100%; overflow: hidden; display: flex; flex-direction: column;
   background: linear-gradient(var(--panel), var(--panel)), var(--bg, #fff);
   border-left: 0 solid var(--border);
+  position: relative;
 }
-html.side-open .side-pane{ width: 400px; border-left-width: 1px; }
-html.side-open .cards-area{ padding-right: calc(400px + var(--side-strip, 40px)); }   /* 칸 + 탭 줄(옆으로 밀려 칸 왼쪽에 섭니다) */
-html.side-open .member-side{ right: 400px; }
+/* ⚙️ 비밀방 칸은 폭을 끌어서 바꿀 수 있습니다 (2026-12-12 콩) — JS 가 비밀방이 열려 있는 동안만 --sp-w (250~400px) 를 겁니다. 다른 칸은 값이 없어 그대로 400px. */
+html.side-open .side-pane{ width: var(--sp-w, 400px); border-left-width: 1px; }
+html.side-open .cards-area{ padding-right: calc(var(--sp-w, 400px) + var(--side-strip, 40px)); }   /* 칸 + 탭 줄(옆으로 밀려 칸 왼쪽에 섭니다) */
+html.side-open .member-side{ right: var(--sp-w, 400px); }
+.side-resize{ display: none; position: absolute; left: 0; top: 0; bottom: 0; width: 9px; cursor: ew-resize; z-index: 6; touch-action: none; }
+.side-resize::after{ content: ""; position: absolute; left: 2px; top: 50%; width: 3px; height: 40px; margin-top: -20px; border-radius: 2px; background: var(--muted, #999); opacity: 0; transition: opacity .15s; }
+.side-resize:hover::after, html.side-dragging .side-resize::after{ opacity: .55; }
+html.side-sroom .side-resize{ display: block; }
+html.side-dragging, html.side-dragging *{ cursor: ew-resize !important; user-select: none !important; }
 html.member-open .side-tabs{ right: 250px; }
 .side-pane-head{ flex: 0 0 auto; display: flex; align-items: center; gap: 8px; padding: 8px 10px 6px 14px;
   font-size: var(--fs-sm, 13px); border-bottom: 1px solid var(--border); }
@@ -13127,7 +13134,8 @@ html.sidetabs-on #dock-pill-files{ display: none !important; }
 /* 좁은 화면(900px 아래) — 카드를 밀면 한 줄에 한 장도 안 남아서, 그때만 칸이 카드 **위로 덮습니다** */
 @media (max-width: 900px){
   html.side-open .cards-area{ padding-right: 0; }
-  html.side-open .side-pane{ width: min(400px, calc(100vw - 44px)); }
+  html.side-open .side-pane{ width: min(var(--sp-w, 400px), calc(100vw - 44px)); }
+  .side-resize{ display: none !important; }   /* 좁은 화면은 칸이 카드 위로 덮는 방식이라 폭 조절은 쓰지 않습니다 */
   html.side-notice #notice-modal{ width: min(400px, calc(100vw - 44px)); }
   html.side-files #files-modal{ width: min(400px, calc(100vw - 44px)); }
 }
@@ -13292,7 +13300,7 @@ html.side-files #files-modal .fl-n{ white-space: normal; overflow: visible; text
 @media (min-width: 901px){
   html.sidetabs-on .cards-area{ padding-right: var(--side-strip); }
   html.member-open.sidetabs-on .cards-area{ padding-right: calc(250px + var(--side-strip)); }
-  html.side-open.sidetabs-on .cards-area{ padding-right: calc(400px + var(--side-strip)); }   /* 같은 힘이라 맨 끝에 둬야 칸이 열릴 때 이깁니다 */
+  html.side-open.sidetabs-on .cards-area{ padding-right: calc(var(--sp-w, 400px) + var(--side-strip)); }   /* 같은 힘이라 맨 끝에 둬야 칸이 열릴 때 이깁니다 */
 }
 
 /* =====================================================================
@@ -13420,7 +13428,7 @@ html.achv-hidden #mywork-panel-achv{ display: none !important; }
 }
 /* 오른쪽 사이드 바와 겹치지 않게 — 창 폭에서 (왼쪽 탭 줄 + 오른쪽 탭 줄 + 오른쪽 칸)을 뺀 만큼만 열립니다 (2026-11-19 콩 "오른쪽 바 뒤로 가려요") */
 :root{ --lside-avail: calc(100vw - 90px); }
-html.side-open{ --lside-avail: calc(100vw - 90px - 400px); }
+html.side-open{ --lside-avail: calc(100vw - 90px - var(--sp-w, 400px)); }
 html.member-open{ --lside-avail: calc(100vw - 90px - 250px); }
 html.left-members .lside-pane{ width: min(250px, max(130px, var(--lside-avail))); border-right-width: 1px; }
 html.lside-notice .lside-pane{ width: min(400px, max(130px, var(--lside-avail))); border-right-width: 1px; }

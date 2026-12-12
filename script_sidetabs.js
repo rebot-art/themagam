@@ -108,6 +108,7 @@
       `<span class="dock-dot hidden" id="dock-dot-news" hidden aria-hidden="true"></span>` +
       `</div>
        <div class="side-pane" id="side-pane">
+         <div class="side-resize" id="side-resize" title="끌어서 폭 조절 · 더블클릭하면 기본 폭" aria-hidden="true"></div>
          <div class="side-pane-head"><b id="side-pane-title"></b>
            <button type="button" class="dock-x" id="side-pane-x" aria-label="닫기" title="닫기">✕</button></div>
          <div class="side-pane-body dock-body" id="side-pane-body"></div>
@@ -175,6 +176,52 @@
     setTimeout(() => { try { window.relayoutCards?.(); } catch (e) {} }, 800);   // 무거운 방에서 폭이 늦게 자리 잡을 때를 위한 한 번 더 (2026-10-14)
   }
 
+  /* ↔ ⚙️ 비밀방 칸 폭 조절 (2026-12-12 콩) — 최대 400px(지금 폭) · 최소 250px(왼쪽 Members 명단 폭). 이 기기에만 기억합니다.
+     비밀방이 열려 있는 동안만 html 에 --sp-w 를 걸고, 닫히거나 다른 칸으로 바뀌면 지웁니다 (다른 칸은 그대로 400px). */
+  const SP_KEY = "sroomPaneW", SP_MAX = 400, SP_MIN = 250;
+  const spClamp = (n) => Math.max(SP_MIN, Math.min(SP_MAX, Math.round(Number(n) || SP_MAX)));
+  function 폭켜기() {
+    let w = SP_MAX;
+    try { const v = window.AppStore?.getItem(SP_KEY); if (v) w = spClamp(v); } catch (e) {}
+    root.classList.add("side-sroom");
+    root.style.setProperty("--sp-w", w + "px");
+  }
+  function 폭끄기() {
+    root.classList.remove("side-sroom", "side-dragging");
+    root.style.removeProperty("--sp-w");
+  }
+  (function 손잡이달기() {
+    let on = false, lastRelayout = 0;
+    document.addEventListener("pointerdown", (e) => {
+      const h = e.target.closest && e.target.closest("#side-resize");
+      if (!h || _cur !== "sroom") return;
+      e.preventDefault();
+      on = true; root.classList.add("side-dragging");
+      try { h.setPointerCapture(e.pointerId); } catch (er) {}
+    }, true);
+    document.addEventListener("pointermove", (e) => {
+      if (!on) return;
+      const w = spClamp(window.innerWidth - e.clientX);      // 칸의 오른쪽 끝은 화면 오른쪽 끝
+      root.style.setProperty("--sp-w", w + "px");
+      const t = Date.now();
+      if (t - lastRelayout > 90) { lastRelayout = t; try { window.relayoutCards?.(); } catch (er) {} }
+    }, true);
+    const 놓기 = () => {
+      if (!on) return;
+      on = false; root.classList.remove("side-dragging");
+      try { window.AppStore?.setItem(SP_KEY, String(spClamp(parseFloat(getComputedStyle(root).getPropertyValue("--sp-w"))))); } catch (e) {}
+      카드다시();
+    };
+    document.addEventListener("pointerup", 놓기, true);
+    document.addEventListener("pointercancel", 놓기, true);
+    document.addEventListener("dblclick", (e) => {
+      if (!(e.target.closest && e.target.closest("#side-resize")) || _cur !== "sroom") return;
+      root.style.setProperty("--sp-w", SP_MAX + "px");
+      try { window.AppStore?.setItem(SP_KEY, ""); } catch (er) {}
+      카드다시();
+    }, true);
+  })();
+
   /* ⚙️ 칸 머리말의 ↗ (따로 창으로) — 비밀방 탭이 열려 있을 때만 */
   function popBtn(on) {
     const head = el("side-pane")?.querySelector(".side-pane-head");
@@ -201,6 +248,7 @@
     root.classList.add("side-open");
     el("side-pane-title").textContent = t.label;
     popBtn(id === "sroom");
+    if (id === "sroom") 폭켜기(); else 폭끄기();
     if (id === "notice") {
       root.classList.add("side-notice");
       _nOpen?.();
@@ -246,6 +294,7 @@
     }
     el("side-tab-" + id)?.setAttribute("aria-expanded", "false");
     popBtn(false);
+    if (id === "sroom") 폭끄기();
     if (바꾸는중) return;
     root.classList.remove("side-open");
     try { window.AppStore?.setItem(OPEN_KEY, ""); } catch (e) {}
