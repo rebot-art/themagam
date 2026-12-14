@@ -69,7 +69,11 @@
         if (blob.size <= TARGET || q === QUALITIES[QUALITIES.length - 1]) return blob;
       }
     } catch (e) {}
-    return file;
+    /* ★ [2026-12-14 콩 "한글(HWP)에서 글자를 복사해 붙였더니 '사라진 그림'이 3개 올라갔어요"]
+       예전엔 줄이기가 실패하면(그림으로 못 읽는 값) 원본을 그대로 올렸습니다. 그런데 읽을 수 없는 그림은 올려도 **못 열려서**
+       챗에 '기간이 지나 사라진 그림이에요' 칸만 남고, 목록이 다시 그려질 때마다 다시 불러오려다 깜빡였어요.
+       이제는 읽을 수 없으면 **보내지 않고** 알려 줍니다. */
+    return null;
   }
 
   /* 올리는 동안 글칸에 알려 줍니다 — 큰 그림은 몇 초 걸려서, 아무 표시가
@@ -95,6 +99,11 @@
 
     알림(글칸, "그림 줄이는 중…");
     const blob = await 줄이기(file);
+    if (!blob) {
+      알림(글칸, "이 그림은 읽을 수 없어서 못 보냈어요");
+      setTimeout(() => 알림(글칸, ""), 3000);
+      return;
+    }
     if (blob.size > HARD_MAX) {
       알림(글칸, "너무 큰 그림이에요 (5MB 까지)");
       setTimeout(() => 알림(글칸, ""), 2500);
@@ -170,6 +179,12 @@
       if (!글칸 || 글칸.ownerDocument.activeElement !== 글칸) return;
       const it = [...(e.clipboardData?.items || [])].find(i => /^image\//.test(i.type));
       if (!it) return;
+      /* ★ [2026-12-14 콩] 한글(HWP)·워드·엑셀에서 글자를 복사하면 클립보드에 **글자와 함께 '모습 그림'도** 실려 옵니다.
+         글자가 있으면 그건 글자 붙여넣기예요 — 그림으로 가로채지 않고 그대로 붙입니다.
+         (화면 캡처·그림 복사는 글자가 없습니다. 파일 이름 한 줄(image.png 등)만 같이 오는 경우는 그림으로 봅니다.) */
+      let 글 = "";
+      try { 글 = String(e.clipboardData?.getData("text/plain") || "").trim(); } catch (er) {}
+      if (글 && !/^[^\r\n]{1,200}\.(png|jpe?g|gif|webp|bmp|heic|heif|avif)$/i.test(글)) return;
       e.preventDefault();
       올리기(it.getAsFile(), 곳);
     });
