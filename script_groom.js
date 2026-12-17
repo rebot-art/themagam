@@ -676,6 +676,37 @@
   });
   /* 이 파일이 늦게 실려서 이미 공유 중인 경우를 위해 */
   if (groom들었나()) setTimeout(groom들어가기, 0);
+  /* =====================================================================
+     📶 연결이 잠깐 끊겼다 돌아오면 입장 표를 다시 적습니다 (2026-12-17 콩 "화공방 채팅이 됐다 안 됐다 해요")
+     ---------------------------------------------------------------------
+     [원인] gongallow/{uid} 는 연결이 끊기는 순간 서버가 **스스로 지웁니다**(onDisconnect).
+       와이파이가 1~2초만 흔들려도 지워져요. 그런데 화면은 "아직 화공 중"이라 표를 다시 안 적었고,
+       보안규칙은 표가 없으면 글을 읽지도 쓰지도 못하게 막습니다 → 글이 안 뜨거나 안 보내지다가,
+       화공을 껐다 켜야 풀렸어요. (화면 공유 카드가 깜빡 사라지던 것과 같은 뿌리입니다)
+     [고침] 연결이 돌아오면: 표를 다시 적고 → 끊는 순간 지우기를 다시 걸고 →
+       (규칙이 막아 끊겨 버린) 듣기를 처음부터 다시 켭니다.
+     ★ 화공 중이 아니면 아무것도 안 합니다.
+     ===================================================================== */
+  let _groom재연결중 = false;
+  try {
+    window.db?.ref(".info/connected").on("value", async (snap) => {
+      if (snap.val() !== true || !_groomOk || _groom재연결중) return;
+      const uid = groomUid(), 닉 = groomMe();
+      if (!uid || !닉) return;
+      _groom재연결중 = true;
+      try {
+        const r = window.db.ref("gongallow/" + uid);
+        await r.set(닉);
+        try { r.onDisconnect().remove(); } catch (e) {}
+        if (!_groomOk) { try { await r.remove(); } catch (e) {} return; }
+        groom그만듣기();
+        groom듣기();
+        groom묶기();
+        groom그리기();
+      } catch (e) {} finally { _groom재연결중 = false; }
+    });
+  } catch (e) {}
+
   /* 창을 닫거나 새로고침하면 onDisconnect 가 지워 주지만, 한 번 더 */
   window.addEventListener("pagehide", () => {
     try { const uid = groomUid(); if (uid && _groomOk) window.db?.ref("gongallow/" + uid).remove(); } catch (e) {}
