@@ -312,7 +312,18 @@
     });
   }
 
-  function 글자수바뀜(id, 값, 조용히) {
+  /* =====================================================================
+     ✋ 지우고 다시 칠 때 기록이 엉키던 문제 (2026-12-19 콩 "잠깐만 멈칫해도 이전 기록이 날아가요")
+     ---------------------------------------------------------------------
+     [원인] 칸을 지우고 새로 치는 도중 잠깐 멈추면, 그 **중간 값**("6"·"61"…)이 그대로 저장되고
+       방에 알려졌습니다. 5,949 가 0 이나 61 로 내려앉으면서 "기준"도 같이 내려가 버려서,
+       이어서 6,100 을 치면 **늘어난 151자가 아니라 6,100자가 통째로** 새로 쓴 글로 셈해졌어요.
+     [고침] ① 지금 기준보다 **줄어드는 값은 손을 뗄 때(칸을 벗어나거나 엔터)까지 확정하지 않습니다.**
+       (오타를 고치려고 줄이는 것도 같은 길 — 손 뗀 값이 그대로 확정돼요)
+       ② 기준보다 **늘어나는 값**은 전처럼 멈추면 저장됩니다 (늘어난 만큼만 더해지는 셈이라 엉키지 않아요).
+       ③ 칸을 누르면 **숫자 전체가 선택**돼서 바로 덮어쓸 수 있습니다.
+     ===================================================================== */
+  function 글자수바뀜(id, 값, 조용히, 확정) {
     const v = Math.max(0, Math.min(MAX_CNT, Number(값) || 0));
     const 전 = _eps[id];
     if (!전) return;
@@ -320,10 +331,13 @@
     if (!조용히) window.renderWorklogIfOpen?.();
 
     clearTimeout(_저장타이머[id]);
-    _저장타이머[id] = setTimeout(() => 고치기(id, { cnt: v }, true), 800);
-
     clearTimeout(_타이머[id]);
-    _타이머[id] = setTimeout(() => 흘려보내기(id), 묶음ms);
+    const 기준 = Number(_보낸[id]) || 0;
+    /* 줄어든 값은 치는 도중일 수 있어 손 뗄 때까지 보류합니다 */
+    if (!확정 && v < 기준) return;
+
+    _저장타이머[id] = setTimeout(() => 고치기(id, { cnt: v }, true), 확정 ? 0 : 800);
+    _타이머[id] = setTimeout(() => 흘려보내기(id), 확정 ? 400 : 묶음ms);
   }
 
   async function 흘려보내기(id) {
@@ -1119,6 +1133,25 @@
     window.Worklog.글자수바뀜(b.dataset.id, v, true);
   });
 
+  /* 칸을 누르면 숫자 전체를 선택 — 바로 덮어쓸 수 있게 (2026-12-19 콩).
+     ★ 첫 클릭의 마우스를 뗄 때 선택이 풀리지 않게 한 번만 막습니다. */
+  document.addEventListener("focusin", (e) => {
+    const b = e.target.closest?.("[data-wl='cnt']");
+    if (!b) return;
+    b.dataset.pick = "1";
+    try { b.select(); } catch (er) {}
+    setTimeout(() => { try { if (b.dataset.pick) b.select(); } catch (er) {} }, 0);
+  });
+  document.addEventListener("mouseup", (e) => {
+    const b = e.target.closest?.("[data-wl='cnt']");
+    if (b && b.dataset.pick) { e.preventDefault(); delete b.dataset.pick; }
+  }, true);
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Enter" || e.isComposing) return;
+    const b = e.target.closest?.("[data-wl='cnt']");
+    if (b) { e.preventDefault(); b.blur(); }
+  });
+
   /* 회차 칸에서 엔터 = 만들기 */
   document.addEventListener("keydown", (e) => {
     if (e.key !== "Enter" || e.isComposing) return;
@@ -1133,6 +1166,8 @@
     if (!b) return;
     const v = Number(String(b.value).replace(/[^\d]/g, "")) || 0;
     b.value = v ? 콤마(v) : "";
+    delete b.dataset.pick;
+    window.Worklog.글자수바뀜(b.dataset.id, v, true, true);   // 손 뗀 값을 확정 (줄어든 값 포함)
     setTimeout(밀린것그리기, 60);
   }, true);
 
