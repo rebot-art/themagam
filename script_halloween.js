@@ -20,7 +20,7 @@
 (() => {
   "use strict";
   /* 기간인가 — 프사와 같은 규칙을 씁니다 (script_profile.js 가 먼저 로드됩니다) */
-  const 철인가 = () => typeof window.halloweenOn === "function" && window.halloweenOn();
+  const 철인가 = () => typeof window.halloweenOn === "function" && window.halloweenOn() && window.seasonFxOn?.() !== false;
 
   const NS = "http://www.w3.org/2000/svg";
   const ID = "halloween-garland";
@@ -104,6 +104,7 @@
     /* 카드 배치가 바뀌어도 따라가게 (값이 같으면 다시 안 그립니다).
        기간 밖에는 날짜만 비교하고 돌아오므로 해가 가도 거의 일을 안 합니다. 시작·끝나는 순간에도 이 줄이 알아서 켜고 걷습니다 */
     타이머 = setInterval(그리기, 1500);
+    window.addEventListener("season-fx", 그리기);   // 🎛 머리말 스위치 (script_christmas.js)
     window.addEventListener("resize", 그리기);
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", 시작);

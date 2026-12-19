@@ -13768,3 +13768,14 @@ html:not(.hero-open) .mw-tab[data-mw-tab="hero"]{ display: none !important; }
 .luck-btns{ justify-content: center; }
 .luck-sub-btn{ white-space: nowrap; flex: none; font: inherit; font-size: 12px; padding: 6px 12px; border-radius: 999px; cursor: pointer; border: 1px solid var(--border); background: transparent; color: var(--muted); }
 @keyframes luckPop{ 0%{ transform: scale(.7) rotate(-6deg); } 70%{ transform: scale(1.12); } 100%{ transform: scale(1); } }
+
+/* 🎛 머리말 시계 옆 장식 스위치 (2026-12-20 콩) — 타임라인 하트 스위치와 같은 모양 */
+.hd-fx{ display: inline-flex; align-items: center; gap: 6px; margin-left: 8px; border: 0; background: none; padding: 0;
+  color: var(--muted-strong); font: inherit; font-size: var(--fs-xs, 12px); cursor: pointer; white-space: nowrap; }
+.hd-fx[hidden]{ display: none; }
+.hd-fx .hd-sw{ position: relative; width: 26px; height: 14px; border-radius: 999px; background: #c9c2b8; transition: background .15s; flex: none; }
+.hd-fx .hd-sw::after{ content: ""; position: absolute; top: 2px; left: 2px; width: 10px; height: 10px; border-radius: 50%; background: #fff; transition: transform .15s; }
+.hd-fx[aria-checked="true"] .hd-sw{ background: var(--accent, #d9486f); }
+.hd-fx[aria-checked="true"] .hd-sw::after{ transform: translateX(12px); }
+.hd-fx:hover{ color: var(--text); }
+.sr-clear{ align-self: center; }

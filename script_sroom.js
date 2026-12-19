@@ -332,6 +332,9 @@
           ${window.isRoomOwner?.()
             ? `<button type="button" class="sr-key" data-sroom-list="1">👥 승인</button>` : ""}
           <span class="sr-sp"></span>
+          <!-- 🧹 대화창 비우기 (2026-12-20 콩) — 글씨 크기 왼편. 자정 청소와 같은 길로 지웁니다 -->
+          <button type="button" class="sr-key sr-clear" data-sroom-clear="1"
+                  title="대화창 비우기 (모든 멤버의 화면에서 지워져요)">🧹 비우기</button>
           <!-- 🔤 글씨 크기 — 이 판에서만, 이 기기에서만 (콩 2026-08-29) -->
           <span class="sr-fs" title="이 방의 글씨 크기 (이 기기에서만)">
             <button type="button" data-sroom-font="-1" aria-label="글씨 작게">－</button>
@@ -616,6 +619,33 @@
     }
   }
 
+  /* =====================================================================
+     🧹 대화창 비우기 (2026-12-20 콩 "비밀방 채팅을 한번씩 싹 비울 수 있게")
+     ---------------------------------------------------------------------
+     자정 청소(자정방청소)와 같은 길입니다 — 400줄씩 묶어 지우고, 올린 그림도 함께 지웁니다.
+     승인 멤버는 $id 쓰기 권한이 있어 보안규칙을 안 바꿔도 돼요.
+     ★ 모든 멤버의 화면에서 지워지고 되돌릴 수 없어서, 꼭 한 번 묻습니다.
+     ===================================================================== */
+  let _비우는중 = false;
+  async function sroom비우기() {
+    if (!window.db || !_sroomOk || _비우는중) return;
+    if (!confirm("비밀방 대화를 전부 비울까요?\n\n모든 멤버의 화면에서 지워지고, 올린 그림도 함께 지워져요.\n되돌릴 수 없습니다.")) return;
+    _비우는중 = true;
+    try {
+      for (let 바퀴 = 0; 바퀴 < 20; 바퀴++) {
+        const snap = await window.db.ref("sroom").orderByChild("time").limitToFirst(400).once("value");
+        const 묶음 = {}; const 글들 = []; let n = 0;
+        snap.forEach((c) => { 묶음[c.key] = null; 글들.push(c.val()?.msg); n++; });
+        if (!n) break;
+        try { await window.imgUpDeleteMsgs?.(글들); } catch (e) {}     // 지우기 전에 — 지운 뒤엔 그림 주소를 알 길이 없어요
+        await window.db.ref("sroom").update(묶음);
+        if (n < 400) break;
+      }
+    } catch (e) {
+      alert("다 비우지 못했어요. 잠시 뒤 다시 눌러 주세요.");
+    } finally { _비우는중 = false; }
+  }
+
   async function sroom빼기(uid) {
     if (!window.isRoomOwner?.()) return;
     const 닉 = _sroomAllow[uid] || uid;
@@ -639,6 +669,7 @@
       const 글씨 = e.target.closest("[data-sroom-font]");
       if (글씨) { sroom글씨바꾸기(Number(글씨.dataset.sroomFont)); el("sroom-in")?.focus(); return; }
       if (e.target.closest("[data-sroom-send]")) { sroom보내기(); return; }
+      if (e.target.closest("[data-sroom-clear]")) { sroom비우기(); return; }
       /* 🖼 스티커 — 이 방의 글칸과 이 방의 보내기로 (챗과 같은 판을 씁니다) */
       if (e.target.closest("[data-sroom-sticker]")) {
         window.toggleStickerPicker?.({ btnId: "sroom-sticker-btn",

@@ -1196,6 +1196,9 @@ function christmasOn() {
   return now >= _xmStart && now < _xmEnd;
 }
 window.christmasOn = christmasOn;
+/* 🎛 장식 스위치 (2026-12-20 콩) — 머리말 시계 옆. 가랜드·눈(할로윈 가랜드도)을 이 기기에서 켜고 끕니다.
+   기본 프사 캐릭터는 그대로 — 전구·눈처럼 계속 움직이는 것만 끕니다. */
+window.seasonFxOn = function () { try { return window.AppStore?.getItem("seasonFx") !== "0"; } catch (e) { return true; } };
 /** 할로윈이든 크리스마스든 — 기본 프사를 시즌 캐릭터로 바꾸는 기간인가 */
 function seasonOn() { return halloweenOn() || christmasOn(); }
 window.seasonOn = seasonOn;

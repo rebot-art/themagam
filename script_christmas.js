@@ -21,7 +21,7 @@
 (() => {
   "use strict";
   /* 기간인가 — 기본 프사와 같은 규칙 (script_profile.js 가 먼저 로드됩니다) */
-  const 철인가 = () => typeof window.christmasOn === "function" && window.christmasOn();
+  const 철인가 = () => typeof window.christmasOn === "function" && window.christmasOn() && window.seasonFxOn?.() !== false;
 
   const NS = "http://www.w3.org/2000/svg";
   const ID = "christmas-garland";
@@ -143,6 +143,36 @@
        시작·끝나는 순간에도 이 줄이 알아서 켜고 걷습니다. */
     setInterval(그리기, 1500);
     window.addEventListener("resize", 그리기);
+    window.addEventListener("season-fx", 그리기);
+    스위치달기();
+  }
+
+  /* =====================================================================
+     🎛 머리말 시계 옆 스위치 (2026-12-20 콩 "효과를 끄는 단추") — 이 기기에서만
+     ---------------------------------------------------------------------
+     가랜드·눈이 컴퓨터를 느리게 하는 것 같을 때 바로 끕니다. 시즌이 아니거나, 장식이 어차피 안 보이는
+     좁은 창·꾸밈 없이 보기에서는 스위치도 숨깁니다 (눌러도 아무 일 없는 단추는 고장으로 읽혀요).
+     ===================================================================== */
+  function 스위치갱신() {
+    const b = document.getElementById("head-fx");
+    if (!b) return;
+    const 시즌 = (typeof window.seasonOn === "function" && window.seasonOn());
+    const 숨김 = (window.innerWidth || 0) < MIN_W || (typeof window.isLiteCards === "function" && window.isLiteCards());
+    b.hidden = !(시즌 && !숨김);
+    b.setAttribute("aria-checked", window.seasonFxOn?.() === false ? "false" : "true");
+  }
+  function 스위치달기() {
+    document.addEventListener("click", (e) => {
+      const b = e.target.closest?.("#head-fx");
+      if (!b) return;
+      const 켜짐 = window.seasonFxOn?.() !== false;
+      try { window.AppStore?.setItem("seasonFx", 켜짐 ? "0" : "1"); } catch (er) {}
+      스위치갱신();
+      window.dispatchEvent(new Event("season-fx"));
+    });
+    스위치갱신();
+    setInterval(스위치갱신, 1500);
+    window.addEventListener("resize", 스위치갱신);
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", 시작);
   else 시작();
